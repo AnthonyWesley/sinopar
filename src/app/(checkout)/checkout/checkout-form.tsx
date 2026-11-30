@@ -5,13 +5,14 @@ import Image from "next/image";
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { OrderSummary } from "@/components/order-summary";
-import { QuoteList } from "@/components/shipping-calculator";
+import { QuoteList, QuoteStatus } from "@/components/shipping-calculator";
 import { placeOrder, type CheckoutState } from "@/lib/actions/checkout";
 import { cart, cartTotals, useCart } from "@/lib/cart-store";
 import { formatPrice } from "@/lib/format";
 import { lookupCep, type CepAddress } from "@/lib/cep";
 import { fillAddress } from "@/lib/fill-address";
-import { formatCep, isValidCep, pickQuote, quoteShipping, UFS } from "@/lib/shipping";
+import { formatCep, isValidCep, pickQuote, UFS } from "@/lib/shipping";
+import { useShippingQuotes } from "@/lib/use-shipping-quotes";
 
 const initial: CheckoutState = { errors: {}, values: {} };
 
@@ -47,7 +48,7 @@ export function CheckoutForm() {
   const { subtotal } = cartTotals(lines);
   // as opções seguem o CEP que está no campo (é ele que vai para o servidor): enquanto o CEP
   // estiver incompleto, nenhuma opção aparece, e não as opções do CEP anterior
-  const quotes = quoteShipping(cepDraft === null ? cep : null, lines);
+  const { quotes, loading: quoting, error: quoteError } = useShippingQuotes(cepDraft === null ? cep : null, lines);
   const selected = pickQuote(quotes, shipping);
   const total = subtotal + (selected?.price ?? 0);
 
@@ -205,6 +206,7 @@ export function CheckoutForm() {
           </div>
           <fieldset id="entrega" className="mt-2">
             <legend className="sr-only">Como quer receber</legend>
+            <QuoteStatus loading={quoting} error={quoteError} />
             <QuoteList quotes={quotes} selectable selected={shipping} name="entrega" />
           </fieldset>
           <p aria-live="polite" className="mt-4 flex min-h-5 items-center gap-1.5 text-sm text-muted">

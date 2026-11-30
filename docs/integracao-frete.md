@@ -1,56 +1,49 @@
-# Frete: estrutura atual e integração pendente
+# Frete: Correios (PAC e SEDEX)
 
-A loja vende para o **Brasil todo**. O cálculo de frete já está montado na interface, mas a
-transportadora ainda não foi definida com o cliente. Por isso os valores são **de exemplo**.
+A loja vende para o **Brasil todo**. O frete é cotado na **API dos Correios**, pelo contrato da
+Sinopar, sempre **no servidor**: o código de acesso nunca vai para o navegador.
 
-## Como está hoje
+## Decisões (cliente, 30/11/2026)
 
-- **Página do produto**, **carrinho** e **Serviços** têm o campo "Calcular frete". O CEP informado
-  fica salvo no carrinho e segue até o checkout.
-- Opções mostradas: **Entrega econômica** e **Entrega expressa**, para qualquer CEP válido. Não há
-  retirada na loja (pedido do cliente em 09/11/2026).
-- **Valores de exemplo**: o preço e o prazo mudam por região (MT → Centro-Oeste → Sudeste/Sul →
-  Norte/Nordeste). Somam R$ 5,00 a cada 5 itens além dos primeiros 5.
-- **No checkout**, o servidor recalcula o frete pelo CEP. O valor que vem do navegador é ignorado.
-- **Endereço pelo CEP**: no checkout, o CEP completo preenche rua, bairro, cidade e UF pelo ViaCEP
-  (gratuito, sem chave; `src/lib/cep.ts`). Não apaga o que o cliente digitou. Se o ViaCEP falhar ou
-  não achar o CEP, o cliente digita normalmente.
-- **Peso e medidas**: cada variação tem peso (kg) e medidas da embalagem (cm) no painel, na seção
-  "Frete: peso e medidas" do produto (gravados em gramas e cm inteiros). São opcionais, mas a lista de
-  produtos mostra quantos ainda estão sem. Ficam em `AdminVariant.pack` / `VariantInput.pack`.
+- Opções no site: **PAC** e **SEDEX**, com o prazo ao lado. Sem retirada na loja (09/11/2026).
+- Valor: **exatamente o dos Correios** (sem margem nem taxa de embalagem).
+- Prazo: o dos Correios **+ 2 dias úteis** para separar e postar (`CORREIOS_DIAS_POSTAGEM`).
+- Origem: **CEP 78550-001** (`CORREIOS_CEP_ORIGEM`).
+- Produto sem peso e medidas no painel: **caixa padrão de 1 kg, 30×20×10 cm**
+  (`DEFAULT_PACK` em `src/lib/server/package.ts`). A Sinopar ainda vai validar a caixa.
+- Frete grátis: ainda não. A Sinopar decide depois de definir a margem.
 
-## Onde plugar a integração
+## Como funciona
 
-Tudo passa por `src/lib/shipping.ts`:
+| Parte | Arquivo |
+|---|---|
+| Volumes do pedido (soma peso e volume; acima de 30 kg divide em mais caixas) | `src/lib/server/package.ts` |
+| API dos Correios: token pelo contrato, preço e prazo de PAC (03298) e SEDEX (03220) | `src/lib/server/correios.ts` |
+| Frete do carrinho: peso e medidas do banco + Correios | `src/lib/server/shipping-quote.ts` |
+| Rota da calculadora: `GET /api/frete?cep=…&itens=[{"sku":…,"qty":…}]` | `src/app/api/frete/route.ts` |
+| Calculadora, carrinho e checkout (busca na rota, "Calculando o frete…") | `src/lib/use-shipping-quotes.ts`, `src/components/shipping-calculator.tsx` |
 
-```ts
-export type ShippingProvider = (cep: string, items: { qty: number }[]) => ShippingQuote[];
-const provider: ShippingProvider = mockProvider; // ← trocar aqui
-```
+- O token é reaproveitado até 30 min antes de expirar (dura cerca de 24 h). As cotações ficam
+  30 min em memória por CEP e volumes.
+- **No checkout, o servidor cota de novo** ao fechar o pedido. O valor do navegador não vale.
+- Se um serviço falhar (por exemplo, SEDEX não atende aquele CEP), só ele some. Se os dois
+  falharem, ou os Correios estiverem fora do ar, o site mostra "Não foi possível calcular o frete
+  agora" e o checkout não fecha. Nunca cai em valores de exemplo em produção.
+- Fora de produção, sem as variáveis, a loja usa valores de exemplo (`mockQuotes`) para
+  desenvolvimento e testes.
 
-Para integrar:
+## Variáveis (Coolify em produção, `.env.local` no desenvolvimento)
 
-1. Criar o provider real (por exemplo `correiosProvider` ou `melhorEnvioProvider`), que chama a API
-   **no servidor**. A chave da API nunca pode ir para o navegador.
-2. A cotação real é assíncrona. Ela deve ser exposta por um Route Handler ou uma Server Action, e o
-   componente `ShippingCalculator` passa a buscar as opções ali, em vez de calcular no navegador.
-   O checkout já recalcula no servidor.
-3. O provider real usa o `pack` de cada variação (peso e medidas, já no painel). Decidir o que
-   fazer com variação sem peso: hoje nenhuma tem, então o cliente precisa preencher antes de ligar.
+`CORREIOS_USUARIO`, `CORREIOS_CODIGO_ACESSO`, `CORREIOS_CONTRATO`, `CORREIOS_CEP_ORIGEM`,
+`CORREIOS_DIAS_POSTAGEM`. Ver `.env.example`.
 
-## Opções para decidir com o cliente
+O código de acesso é gerado no portal CWS (cws.correios.com.br). Gerar um novo invalida o anterior
+e leva alguns minutos para valer: troque no Coolify e faça o redeploy.
 
-| Opção | Como funciona | Pontos de atenção |
-|---|---|---|
-| **API dos Correios** | Integração direta: preço, prazo, etiqueta e rastreio | Exige contrato com os Correios. Fica só com os Correios (PAC, SEDEX) |
-| **Intermediário** (Melhor Envio, Frenet, Kangu e similares) | Uma API que cota Correios e transportadoras privadas e gera etiqueta | Não exige contrato próprio com os Correios. Cobra pelo serviço. Dá mais opções de transportadora |
-| **Mercado Livre / Mercado Envios** | Logística do Mercado Livre | Em geral vale para vendas feitas *dentro* do Mercado Livre. Confirmar com o ML se a conta permite usar na loja própria. Outro caminho é anunciar o catálogo no ML, o que é outro projeto |
+## Pendências
 
-Perguntas para o cliente:
-
-1. Já tem contrato com os Correios ou conta em algum intermediário de frete?
-2. Vende ou pretende vender também no Mercado Livre?
-3. Os produtos têm peso e medidas cadastrados (planilha ou ERP)? O painel já tem os campos; uma
-   planilha pode ser importada.
-4. A entrega local em Sinop é feita por frota própria? Com qual valor e área?
-5. Algum frete grátis por valor mínimo ou região?
+- **Peso e medidas**: a Sinopar precisa preencher no painel ("Frete: peso e medidas" de cada
+  variação). A lista de produtos mostra quantos ainda estão sem.
+- **Cartão de postagem**: não é necessário para cotar, mas será para postar e, mais adiante,
+  gerar etiquetas (API de pré-postagem).
+- **Mini Envios** (04227), para peças pequenas e leves: dá para incluir depois.

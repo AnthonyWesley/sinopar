@@ -11,7 +11,8 @@ import { formatPrice } from "../format";
 import { findVariant } from "../server/catalog-repo";
 import { getDb } from "../server/db";
 import { attachCharge, cancelOrder, createOrderWithReservation, type NewOrder } from "../server/stock";
-import { formatCep, isValidCep, pickQuote, quoteShipping, UFS } from "../shipping";
+import { formatCep, isValidCep, pickQuote, UFS } from "../shipping";
+import { quoteForCart } from "../server/shipping-quote";
 
 export type CheckoutState = {
   errors: Record<string, string>;
@@ -105,9 +106,10 @@ export async function placeOrder(_prev: CheckoutState, form: FormData): Promise<
     errors.documento = "CPF ou CNPJ inválido. Confira os números.";
 
   // ---------- entrega: o frete é recalculado aqui, o valor do navegador não vale ----------
-  const quotes = quoteShipping(values.cep, lines);
+  const { quotes, error: quoteError } = await quoteForCart(db, values.cep, lines);
   const shipping = pickQuote(quotes, values.entrega);
   if (!isValidCep(values.cep)) errors.cep = "Informe o CEP com 8 números.";
+  else if (quoteError) errors.entrega = quoteError;
   else if (!shipping) errors.entrega = "Não há entrega para este CEP. Confira os números.";
   else if (values.entrega && shipping.id !== values.entrega) errors.entrega = "A opção de entrega mudou. Confira o CEP e escolha de novo.";
   if (!values.rua) errors.rua = "Informe a rua.";

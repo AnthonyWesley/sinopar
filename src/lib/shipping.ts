@@ -1,9 +1,7 @@
-// FRETE — ESTRUTURA PRONTA, VALORES DE EXEMPLO.
-// A loja vende para o Brasil todo. A transportadora ainda não foi escolhida (API dos Correios,
-// Mercado Envios, Melhor Envio...; ver docs/integracao-frete.md), então `mockProvider` calcula
-// valores fictícios por região do CEP. Para integrar, crie outro ShippingProvider com a mesma
-// assinatura e troque `provider` abaixo. A cotação real roda no servidor (as chaves da API não
-// podem ir para o navegador): o checkout já recalcula o frete no servidor ao fechar o pedido.
+// FRETE: tipos e utilitários usados no navegador e no servidor.
+// A cotação de verdade é dos Correios e roda só no servidor (src/lib/server/correios.ts, via
+// /api/frete e no checkout). `mockQuotes` só vale fora de produção, quando os Correios não estão
+// configurados (desenvolvimento e testes). Ver docs/integracao-frete.md.
 
 export type ShippingQuote = {
   id: string;
@@ -13,7 +11,8 @@ export type ShippingQuote = {
   estimate: string;
 };
 
-export type ShippingProvider = (cep: string, items: { qty: number }[]) => ShippingQuote[];
+/** item do carrinho para o frete; sem sku = caixa padrão */
+export type ShippingItem = { sku?: string; qty: number };
 
 export const onlyCepDigits = (cep: string) => cep.replace(/\D/g, "").slice(0, 8);
 export const isValidCep = (cep: string) => /^\d{8}$/.test(onlyCepDigits(cep)) && !/^0{8}$/.test(onlyCepDigits(cep));
@@ -33,8 +32,8 @@ function tier(cep: string) {
   return 3; // Nordeste e Norte
 }
 
-/** EXEMPLO: nada aqui foi passado pela Sinopar ou por transportadora */
-const mockProvider: ShippingProvider = (cep, items) => {
+/** EXEMPLO, só fora de produção: valores fictícios por região do CEP */
+export function mockQuotes(cep: string, items: { qty: number }[]): ShippingQuote[] {
   const count = items.reduce((n, i) => n + i.qty, 0);
   const t = tier(cep);
   const extra = Math.max(0, Math.ceil(count / 5) - 1) * 500; // volumes a mais
@@ -42,15 +41,9 @@ const mockProvider: ShippingProvider = (cep, items) => {
     { id: "economica", label: "Entrega econômica", price: [1890, 2690, 3490, 4290][t] + extra, estimate: `Até ${[4, 6, 8, 12][t]} dias úteis` },
     { id: "expressa", label: "Entrega expressa", price: [3290, 4590, 5890, 7490][t] + extra, estimate: `Até ${[2, 3, 4, 6][t]} dias úteis` },
   ];
-};
-
-const provider: ShippingProvider = mockProvider;
+}
 
 // Só entrega: a loja física não entra no site (sem retirada no balcão, pedido do cliente em 09/11/2026).
-/** as opções dependem de um CEP válido; sem CEP, nenhuma */
-export function quoteShipping(cep: string | null | undefined, items: { qty: number }[]): ShippingQuote[] {
-  return cep && isValidCep(cep) ? provider(onlyCepDigits(cep), items) : [];
-}
 
 /** a opção escolhida, ou a primeira; null enquanto não há CEP */
 export function pickQuote(quotes: ShippingQuote[], id: string | null | undefined): ShippingQuote | null {

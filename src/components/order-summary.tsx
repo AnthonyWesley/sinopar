@@ -2,7 +2,8 @@
 
 import { cartTotals, type CartLine } from "@/lib/cart-store";
 import { formatPrice } from "@/lib/format";
-import { pickQuote, quoteShipping } from "@/lib/shipping";
+import { pickQuote } from "@/lib/shipping";
+import { useShippingQuotes } from "@/lib/use-shipping-quotes";
 import { ShippingCalculator } from "./shipping-calculator";
 
 /** frete + totais; o custo da entrega aparece já no carrinho, nunca só no fim */
@@ -20,7 +21,8 @@ export function OrderSummary({
   children?: React.ReactNode;
 }) {
   const { items, subtotal } = cartTotals(lines);
-  const option = pickQuote(quoteShipping(cep, lines), shipping);
+  const { quotes, loading } = useShippingQuotes(cep, lines);
+  const option = pickQuote(quotes, shipping);
   const savings = lines.reduce((sum, l) => sum + (l.compareAt && l.compareAt > l.unitPrice ? (l.compareAt - l.unitPrice) * l.qty : 0), 0);
 
   return (
@@ -35,7 +37,7 @@ export function OrderSummary({
         </div>
         <div className="flex justify-between gap-3">
           <dt>{option ? option.label : "Frete"}</dt>
-          <dd className="shrink-0 tabular-nums">{option ? (option.price ? formatPrice(option.price) : "Grátis") : <span className="text-muted">informe o CEP</span>}</dd>
+          <dd className="shrink-0 tabular-nums">{option ? (option.price ? formatPrice(option.price) : "Grátis") : <span className="text-muted">{loading ? "calculando…" : "informe o CEP"}</span>}</dd>
         </div>
         <div className="flex items-baseline justify-between border-t border-line-strong pt-3">
           <dt className="text-lg font-bold">{option ? "Total" : "Total sem frete"}</dt>

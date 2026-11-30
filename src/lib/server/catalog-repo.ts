@@ -107,6 +107,16 @@ export function findVariant(db: Db, sku: string): { product: Product; variant: V
   return { product: toProduct(row, variantsOf(db, row.id)), variant: toVariant(v), variantId: v.id };
 }
 
+/** peso e medidas por SKU para o frete; SKU sem cadastro completo (ou inexistente) = null */
+export function findPacks(db: Db, skus: string[]): Map<string, Package | null> {
+  const out = new Map<string, Package | null>();
+  const unique = [...new Set(skus)].slice(0, 200);
+  if (!unique.length) return out;
+  const rows = db.prepare(`SELECT * FROM variants WHERE sku IN (${unique.map(() => "?").join(",")})`).all(...unique) as VariantRow[];
+  for (const r of rows) out.set(r.sku, toPackage(r));
+  return out;
+}
+
 /** usado pelo proxy para responder 404 de verdade a produto inexistente ou pausado */
 export function productSlugExists(db: Db, slug: string): boolean {
   return db.prepare("SELECT 1 FROM products WHERE slug = ? AND status = 'ativo'").get(slug) !== undefined;

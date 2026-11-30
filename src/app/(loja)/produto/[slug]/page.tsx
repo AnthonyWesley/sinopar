@@ -92,7 +92,7 @@ async function ProductContent({ params }: Pick<PageProps<"/produto/[slug]">, "pa
             <h2 id="entrega" className="sr-only">
               Entrega
             </h2>
-            <ShippingCalculator items={[{ qty: 1 }]} />
+            <ShippingCalculator items={[{ sku: product.variants[0]?.sku, qty: 1 }]} />
           </section>
 
           <section aria-label="Trocas e segurança" className="mt-4 rounded-xl ring-1 ring-line">

@@ -1,23 +1,24 @@
 "use client";
 
-import { MapPin, Truck } from "lucide-react";
+import { CircleAlert, Loader2, MapPin, Truck } from "lucide-react";
 import { useId, useState } from "react";
 import { cart, useCart } from "@/lib/cart-store";
 import { formatPrice } from "@/lib/format";
-import { formatCep, isValidCep, quoteShipping, type ShippingQuote } from "@/lib/shipping";
+import { formatCep, isValidCep, type ShippingItem, type ShippingQuote } from "@/lib/shipping";
+import { useShippingQuotes } from "@/lib/use-shipping-quotes";
 
 /**
  * Cálculo de frete por CEP. O CEP fica salvo no carrinho, então quem calculou na página do
  * produto já chega ao carrinho e ao checkout com o frete calculado.
  * selectable = escolhe a opção (carrinho); senão só informa (produto, serviços).
  */
-export function ShippingCalculator({ items, selectable = false, name = "frete" }: { items: { qty: number }[]; selectable?: boolean; name?: string }) {
+export function ShippingCalculator({ items, selectable = false, name = "frete" }: { items: ShippingItem[]; selectable?: boolean; name?: string }) {
   const id = useId();
   const { cep, shipping } = useCart();
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState("");
   const value = draft ?? formatCep(cep ?? "");
-  const quotes = quoteShipping(cep, items);
+  const { quotes, loading, error: quoteError } = useShippingQuotes(cep, items);
 
   function calculate(e: React.FormEvent) {
     e.preventDefault();
@@ -62,6 +63,7 @@ export function ShippingCalculator({ items, selectable = false, name = "frete" }
         Não sei meu CEP
       </a>
 
+      <QuoteStatus loading={loading} error={quoteError} />
       <QuoteList quotes={quotes} selectable={selectable} selected={shipping} name={name} />
       {cep && (
         <p className="mt-2 flex items-center gap-1.5 text-sm text-muted" aria-live="polite">
@@ -71,6 +73,25 @@ export function ShippingCalculator({ items, selectable = false, name = "frete" }
       )}
     </div>
   );
+}
+
+/** "Calculando…" enquanto os Correios respondem; mensagem se a cotação falhar */
+export function QuoteStatus({ loading, error }: { loading: boolean; error?: string }) {
+  if (loading)
+    return (
+      <p className="mt-3 flex items-center gap-2 text-sm text-muted" role="status">
+        <Loader2 className="size-4 motion-safe:animate-spin" aria-hidden="true" />
+        Calculando o frete…
+      </p>
+    );
+  if (error)
+    return (
+      <p className="mt-3 flex gap-1.5 text-sm font-medium text-error" role="alert">
+        <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        {error}
+      </p>
+    );
+  return null;
 }
 
 export function QuoteList({ quotes, selectable, selected, name }: { quotes: ShippingQuote[]; selectable: boolean; selected: string; name: string }) {
