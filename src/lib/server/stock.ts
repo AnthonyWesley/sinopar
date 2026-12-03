@@ -21,7 +21,8 @@ export type NewOrder = {
   customer: Customer;
   shipping: Shipping;
   paymentMethod: PaymentMethod;
-  lines: { sku: string; qty: number }[];
+  /** unitPrice: o preço que a pessoa viu e que entrou no total; sem ele, o preço atual do banco */
+  lines: { sku: string; qty: number; unitPrice?: number }[];
   subtotal: number;
   total: number;
 };
@@ -207,7 +208,7 @@ export function createOrderWithReservation(db: Db, order: NewOrder): Result {
     for (const { sku, qty, v } of found) {
       // foto do texto da escolha, como a loja mostra: só quando o produto tem nome de variação e mais de uma
       const label = v && v.variantName && v.variantCount > 1 ? `${v.variantName}: ${v.label}` : null;
-      if (v) insLine.run(order.id, sku, v.id, v.name, label, qty, v.price);
+      if (v) insLine.run(order.id, sku, v.id, v.name, label, qty, order.lines.find((l) => l.sku === sku && l.unitPrice !== undefined)?.unitPrice ?? v.price);
     }
     const now = new Date(order.createdAt);
     reserve(db, lines, order.id, "checkout", null, now); // lança ShortageError e desfaz tudo

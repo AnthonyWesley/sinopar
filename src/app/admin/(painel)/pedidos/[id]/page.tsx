@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/admin/page-header";
 import { Panel } from "@/components/admin/panel";
-import { onlyDigits } from "@/lib/documents";
+import { formatDocument, formatPhone, onlyDigits } from "@/lib/documents";
 import { formatPrice } from "@/lib/format";
 import { orderButtons, STATUS_LABEL } from "@/lib/order-status";
 import { paymentsEnabled, providerName } from "@/lib/payments";
@@ -12,13 +12,14 @@ import { getDb } from "@/lib/server/db";
 import { getOrderById, getOrderEvents, type OrderEvent } from "@/lib/server/orders-repo";
 import { requireUser } from "@/lib/session";
 import { OrderActions } from "./order-actions";
+import { STORE_TIME_ZONE } from "@/lib/banners";
 
 export const metadata: Metadata = { title: "Pedido" };
 
 // Dados do cliente só aparecem aqui, dentro do painel com sessão. Não registrar em log.
 
 const when = (iso: string) =>
-  new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(iso));
+  new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: STORE_TIME_ZONE }).format(new Date(iso));
 
 function decode(param: string): string | null {
   try {
@@ -26,13 +27,6 @@ function decode(param: string): string | null {
   } catch {
     return null;
   }
-}
-
-function formatDocument(doc: string) {
-  const d = onlyDigits(doc);
-  if (d.length === 11) return d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4");
-  if (d.length === 14) return d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, "$1.$2.$3/$4-$5");
-  return doc;
 }
 
 const PAYMENT_LABEL = { PIX: "Pix", CREDIT_CARD: "Cartão de crédito" } as const;
@@ -110,7 +104,7 @@ export default async function OrderPage(props: PageProps<"/admin/pedidos/[id]">)
             </Info>
             <Info label="Telefone">
               <a href={`tel:${onlyDigits(customer.phone)}`} className="underline underline-offset-4">
-                {customer.phone}
+                {formatPhone(customer.phone)}
               </a>
             </Info>
           </dl>

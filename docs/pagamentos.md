@@ -16,7 +16,10 @@ provedor é escrever um arquivo novo, sem mexer em pedidos, estoque ou painel.
    - `expired` cancela o pedido não pago e libera a reserva;
    - `refunded` marca o aviso de estorno.
 3. **Sem a chave do provedor**: modo demonstração. O pedido é gravado e nada é cobrado. No painel
-   aparece o botão "Marcar como pago".
+   aparece o botão "Marcar como pago". Em produção, isso só vale com `PAYMENTS_DEMO=1`; sem a
+   variável, o checkout recusa para a loja não vender sem cobrar.
+4. **Cancelar no painel** um pedido não pago também cancela a cobrança no provedor (`cancelCharge`),
+   para o link de pagamento parar de valer.
 
 | Arquivo | Papel |
 |---|---|
@@ -36,6 +39,7 @@ usa textos neutros ("página de pagamento segura"), porque as páginas são gera
 1. Crie `src/lib/payments/mercadopago.ts` exportando um `PaymentProvider`:
    - `id: "mercadopago"`, `name: "Mercado Pago"`;
    - `configured()`: tem a chave (ex.: `MERCADOPAGO_ACCESS_TOKEN`);
+   - `cancelCharge(paymentId)`: cancela a preferência/pagamento pendente;
    - `createCharge(order, method)`: cria a preferência do Checkout Pro com
      `external_reference = order.id` e `notification_url = <site>/api/pagamentos/webhook`, e
      devolve `{ paymentId, invoiceUrl: init_point }`;

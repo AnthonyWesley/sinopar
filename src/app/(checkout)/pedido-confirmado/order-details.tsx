@@ -1,4 +1,4 @@
-import { CircleCheck, ExternalLink } from "lucide-react";
+import { CircleCheck, CircleX, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { formatPrice } from "@/lib/format";
 import { getOrderByToken } from "@/lib/orders";
@@ -21,22 +21,41 @@ export async function OrderDetails({ searchParams }: { searchParams: PageProps<"
       </div>
     );
 
+  // o link fica com o cliente: a página mostra a situação de agora (pago, cancelado...)
+  const cancelled = order.status === "cancelado";
+  const waiting = order.status === "aguardando";
+
   return (
     <>
       <ClearCart order={order.id} />
-      <div className="mt-6 rounded-2xl bg-stock-ok-soft p-6 sm:p-8">
-        <CircleCheck className="size-10 text-stock-ok" aria-hidden="true" />
-        <h1 className="font-wide mt-3 text-[length:var(--text-title)] leading-tight">Pedido {order.id} recebido</h1>
-        <p className="mt-2 text-lg">
-          Anote o número do pedido. A loja entra em contato pelo celular ou pelo e-mail <strong>{order.customer.email}</strong> se precisar.
-        </p>
-      </div>
+      {cancelled ? (
+        <div className="mt-6 rounded-2xl bg-surface-2 p-6 sm:p-8">
+          <CircleX className="size-10 text-error" aria-hidden="true" />
+          <h1 className="font-wide mt-3 text-[length:var(--text-title)] leading-tight">Pedido {order.id} cancelado</h1>
+          <p className="mt-2 text-lg">Este pedido foi cancelado e não deve ser pago. Se você já pagou ou tem alguma dúvida, fale com a loja.</p>
+          <Link href="/contato" className="btn-dark mt-5">
+            Falar com a loja
+          </Link>
+        </div>
+      ) : (
+        <div className="mt-6 rounded-2xl bg-stock-ok-soft p-6 sm:p-8">
+          <CircleCheck className="size-10 text-stock-ok" aria-hidden="true" />
+          <h1 className="font-wide mt-3 text-[length:var(--text-title)] leading-tight">Pedido {order.id} recebido</h1>
+          <p className="mt-2 text-lg">
+            Anote o número do pedido. A loja entra em contato pelo celular ou pelo e-mail <strong>{order.customer.email}</strong> se precisar.
+          </p>
+        </div>
+      )}
 
       <section className="mt-6 rounded-2xl p-6 ring-1 ring-line" aria-labelledby="pagamento">
         <h2 id="pagamento" className="text-lg font-bold">
           Pagamento: {paymentLabels[order.payment.method]} · <span className="price">{formatPrice(order.total)}</span>
         </h2>
-        {order.payment.invoiceUrl ? (
+        {cancelled ? (
+          <p className="mt-2 text-muted">Pedido cancelado: nenhum pagamento é esperado.</p>
+        ) : !waiting ? (
+          <p className="mt-2 font-medium text-stock-ok">Pagamento confirmado. O pedido já está com a loja.</p>
+        ) : order.payment.invoiceUrl ? (
           <>
             <p className="mt-2 text-muted">O pedido é separado assim que o pagamento for confirmado.</p>
             <a href={order.payment.invoiceUrl} className="btn-buy mt-4 min-h-12 text-lg" target="_blank" rel="noopener noreferrer">

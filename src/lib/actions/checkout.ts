@@ -5,13 +5,13 @@ import { redirect } from "next/navigation";
 import { createCharge, type Charge } from "../payments";
 import { TAG_CATALOG, productTag } from "../cache-tags";
 import type { Product, Variant } from "../catalog";
-import { isValidCnpj, isValidCpf, onlyDigits } from "../documents";
+import { isValidDocument, normalizeDocument, onlyDigits } from "../documents";
 import { newOrderId, type PaymentMethod } from "../orders";
 import { formatPrice } from "../format";
 import { findVariant } from "../server/catalog-repo";
 import { getDb } from "../server/db";
 import { attachCharge, cancelOrder, createOrderWithReservation, type NewOrder } from "../server/stock";
-import { formatCep, isValidCep, pickQuote, UFS } from "../shipping";
+import { formatCep, isValidCep, pickQuote, ufFromCep, UFS } from "../shipping";
 import { quoteForCart } from "../server/shipping-quote";
 
 export type CheckoutState = {
@@ -101,8 +101,9 @@ export async function placeOrder(_prev: CheckoutState, form: FormData): Promise<
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) errors.email = "Informe um e-mail válido, ex.: nome@empresa.com.br.";
   const phone = onlyDigits(values.celular);
   if (phone.length < 10 || phone.length > 11) errors.celular = "Informe o celular com DDD, ex.: (66) 99999-0000.";
-  const doc = onlyDigits(values.documento);
-  if (!(doc.length === 11 ? isValidCpf(doc) : doc.length === 14 ? isValidCnpj(doc) : false))
+  // CNPJ pode ter letras (Receita Federal, a partir de jul/2026)
+  const doc = normalizeDocument(values.documento);
+  if (!isValidDocument(doc))
     errors.documento = "CPF ou CNPJ inválido. Confira os números.";
 
   // ---------- entrega: o frete é recalculado aqui, o valor do navegador não vale ----------
@@ -117,6 +118,11 @@ export async function placeOrder(_prev: CheckoutState, form: FormData): Promise<
   if (!values.bairro) errors.bairro = "Informe o bairro.";
   if (!values.cidade) errors.cidade = "Informe a cidade.";
   if (!UFS.includes(values.uf)) errors.uf = "Escolha o estado.";
+  else {
+    // o frete (e o frete grátis) é calculado pelo CEP: o endereço precisa ser desse CEP
+    const cepUf = ufFromCep(values.cep);
+    if (cepUf && cepUf !== values.uf) errors.uf = `O estado não confere com o CEP (${cepUf}). Confira o CEP e o endereço.`;
+  }
   const address = `${values.rua}, ${values.numero}${values.complemento ? ` (${values.complemento})` : ""} - ${values.bairro}, ${values.cidade} - ${values.uf}, CEP ${formatCep(values.cep)}`;
 
   // ---------- pagamento ----------
@@ -134,7 +140,8 @@ export async function placeOrder(_prev: CheckoutState, form: FormData): Promise<
     customer: { name: values.nome, email: values.email, phone, document: doc },
     shipping: { method: shipping.id, label: shipping.label, price: shipping.price, estimate: shipping.estimate, address },
     paymentMethod: method,
-    lines: lines.map(({ sku, qty }) => ({ sku, qty })),
+    // o preço conferido acima: as linhas somam o total que vai ser cobrado
+    lines: lines.map(({ sku, qty, unitPrice }) => ({ sku, qty, unitPrice })),
     subtotal,
     total: subtotal + shipping.price,
   };

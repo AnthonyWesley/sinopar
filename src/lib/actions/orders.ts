@@ -1,7 +1,7 @@
 "use server";
 
 import { refresh, updateTag } from "next/cache";
-import { paymentsEnabled, providerName } from "../payments";
+import { cancelCharge, paymentsEnabled, providerName } from "../payments";
 import { productTag, TAG_CATALOG } from "../cache-tags";
 import { ADVANCE_LABEL, cancelAsksRestock, canMarkPaid, isOrderStatus, nextStage, previousStage, STATUS_LABEL } from "../order-status";
 import { getDb } from "../server/db";
@@ -113,8 +113,22 @@ export async function cancelOrderAction(_prev: OrderActionState, form: FormData)
     return { error: friendly(e, "Não foi possível cancelar o pedido. Tente de novo.") };
   }
   refresh();
+  const name = providerName(ctx.order.payment.provider);
   const paid = cancelAsksRestock(status) || status === "pago_sem_estoque";
-  return { message: paid ? `Pedido cancelado. O estorno do dinheiro é feito no painel do ${providerName(ctx.order.payment.provider)}.` : "Pedido cancelado." };
+  if (paid) return { message: `Pedido cancelado. O estorno do dinheiro é feito no painel do ${name}.` };
+  // não pago: a cobrança continua valendo no provedor até ser cancelada lá; se o cliente pagar
+  // depois, o pedido voltaria sozinho para Pago
+  if (status === "aguardando" && ctx.order.payment.paymentId) {
+    try {
+      if (await cancelCharge(ctx.order.payment.provider, ctx.order.payment.paymentId)) {
+        return { message: `Pedido cancelado. A cobrança no ${name} também foi cancelada.` };
+      }
+    } catch (e) {
+      console.error("[pedidos] cancelar cobrança:", e instanceof Error ? e.message : e);
+      return { message: `Pedido cancelado, mas não foi possível cancelar a cobrança no ${name}. Cancele por lá, para o link de pagamento parar de valer.` };
+    }
+  }
+  return { message: "Pedido cancelado." };
 }
 
 export async function fulfillOutOfStockAction(_prev: OrderActionState, form: FormData): Promise<OrderActionState> {

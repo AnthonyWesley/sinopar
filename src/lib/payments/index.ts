@@ -29,10 +29,26 @@ export function providerName(id?: string | null): string {
   return paymentProvider().name;
 }
 
-/** Cria a cobrança no provedor configurado; sem a chave dele, modo demonstração (nada é chamado). */
+/**
+ * Cria a cobrança no provedor configurado. Sem a chave dele: modo demonstração (nada é chamado),
+ * mas em produção só com PAYMENTS_DEMO=1, para a loja nunca vender sem cobrar por esquecimento.
+ */
 export async function createCharge(order: ChargeOrder, method: PaymentMethod): Promise<Charge> {
   const provider = paymentProvider();
-  if (!provider.configured()) return { provider: null, paymentId: null, invoiceUrl: null, demo: true };
+  if (!provider.configured()) {
+    if (process.env.NODE_ENV === "production" && process.env.PAYMENTS_DEMO !== "1") {
+      throw new Error(`Pagamento não configurado: falta a chave do ${provider.name} (ASAAS_API_KEY) ou PAYMENTS_DEMO=1.`);
+    }
+    return { provider: null, paymentId: null, invoiceUrl: null, demo: true };
+  }
   const { paymentId, invoiceUrl } = await provider.createCharge(order, method);
   return { provider: provider.id, paymentId, invoiceUrl, demo: false };
+}
+
+/** Cancela a cobrança no provedor que a criou. false = não havia o que cancelar. Falha lança. */
+export async function cancelCharge(providerId: string | null, paymentId: string | null): Promise<boolean> {
+  const provider = providerId ? PROVIDERS[providerId] : undefined;
+  if (!provider || !paymentId) return false;
+  await provider.cancelCharge(paymentId);
+  return true;
 }

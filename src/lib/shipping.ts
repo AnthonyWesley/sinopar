@@ -45,7 +45,28 @@ export function mockQuotes(cep: string, items: { qty: number }[]): ShippingQuote
 
 // Só entrega: a loja física não entra no site (sem retirada no balcão, pedido do cliente em 09/11/2026).
 
-/** a opção escolhida, ou a primeira; null enquanto não há CEP */
+/** a opção escolhida, ou a mais barata (empate: a primeira); null enquanto não há CEP */
 export function pickQuote(quotes: ShippingQuote[], id: string | null | undefined): ShippingQuote | null {
-  return quotes.find((q) => q.id === id) ?? quotes[0] ?? null;
+  return quotes.find((q) => q.id === id) ?? quotes.reduce<ShippingQuote | null>((min, q) => (!min || q.price < min.price ? q : min), null);
+}
+
+// Faixas de CEP por estado (Correios). Usado para conferir no servidor que a UF do endereço é a
+// do CEP: o frete (e o frete grátis) é calculado pelo CEP.
+const CEP_UF: [number, number, string][] = [
+  [1000, 19999, "SP"], [20000, 28999, "RJ"], [29000, 29999, "ES"], [30000, 39999, "MG"],
+  [40000, 48999, "BA"], [49000, 49999, "SE"], [50000, 56999, "PE"], [57000, 57999, "AL"],
+  [58000, 58999, "PB"], [59000, 59999, "RN"], [60000, 63999, "CE"], [64000, 64999, "PI"],
+  [65000, 65999, "MA"], [66000, 68899, "PA"], [68900, 68999, "AP"], [69000, 69299, "AM"],
+  [69300, 69399, "RR"], [69400, 69899, "AM"], [69900, 69999, "AC"], [70000, 72799, "DF"],
+  [72800, 72999, "GO"], [73000, 73699, "DF"], [73700, 76799, "GO"], [76800, 76999, "RO"],
+  [77000, 77999, "TO"], [78000, 78899, "MT"], [79000, 79999, "MS"], [80000, 87999, "PR"],
+  [88000, 89999, "SC"], [90000, 99999, "RS"],
+];
+
+/** UF pelo CEP; null se o CEP é inválido ou fora das faixas */
+export function ufFromCep(cep: string): string | null {
+  const d = onlyCepDigits(cep);
+  if (d.length !== 8) return null;
+  const n = Number(d.slice(0, 5));
+  return CEP_UF.find(([a, b]) => n >= a && n <= b)?.[2] ?? null;
 }

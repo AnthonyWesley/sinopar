@@ -4,7 +4,7 @@ import { CircleAlert, Loader2, MapPin, Truck } from "lucide-react";
 import { useId, useState } from "react";
 import { cart, useCart } from "@/lib/cart-store";
 import { formatPrice } from "@/lib/format";
-import { formatCep, isValidCep, type ShippingItem, type ShippingQuote } from "@/lib/shipping";
+import { formatCep, isValidCep, pickQuote, type ShippingItem, type ShippingQuote } from "@/lib/shipping";
 import { useShippingQuotes } from "@/lib/use-shipping-quotes";
 
 /**
@@ -101,7 +101,7 @@ export function QuoteStatus({ loading, error }: { loading: boolean; error?: stri
 
 export function QuoteList({ quotes, selectable, selected, name }: { quotes: ShippingQuote[]; selectable: boolean; selected: string; name: string }) {
   if (!quotes.length) return null;
-  const current = quotes.some((q) => q.id === selected) ? selected : quotes[0].id;
+  const current = pickQuote(quotes, selected)?.id;
   return (
     <ul className="mt-3 space-y-2" aria-label="Opções de entrega">
       {quotes.map((q) => {

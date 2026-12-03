@@ -6,12 +6,13 @@ import path from "node:path";
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sinopar-orders-"));
 process.env.DATA_DIR = dir;
 
-const payments = vi.hoisted(() => ({ enabled: true }));
+const payments = vi.hoisted(() => ({ enabled: true, cancel: null as unknown as (provider: string | null, id: string | null) => Promise<boolean> }));
 vi.mock("next/cache", () => ({ updateTag: vi.fn(), refresh: vi.fn() }));
 vi.mock("../session", () => ({ authorizeAction: vi.fn() }));
 vi.mock("../payments", () => ({
   paymentsEnabled: () => payments.enabled,
   providerName: () => "Asaas",
+  cancelCharge: (provider: string | null, id: string | null) => payments.cancel(provider, id),
 }));
 
 import { updateTag } from "next/cache";
@@ -66,6 +67,7 @@ const setStatus = (id: string, s: string) => getDb().prepare("UPDATE orders SET 
 
 beforeEach(() => {
   payments.enabled = true;
+  payments.cancel = vi.fn(async () => true);
   vi.mocked(updateTag).mockClear();
   vi.mocked(authorizeAction).mockResolvedValue({ ok: true, user: staff });
   getDb()
@@ -129,10 +131,33 @@ describe("cancelOrderAction", () => {
     expect(row()).toEqual({ stock: 48, reserved: 0 });
   });
 
-  it("cancelar aguardando libera a reserva", async () => {
+  it("cancelar aguardando libera a reserva e cancela a cobrança no provedor", async () => {
     const id = place();
-    expect((await cancelOrderAction(EMPTY, fd({ orderId: id, from: "aguardando" }))).message).toBe("Pedido cancelado.");
+    expect((await cancelOrderAction(EMPTY, fd({ orderId: id, from: "aguardando" }))).message).toBe(
+      "Pedido cancelado. A cobrança no Asaas também foi cancelada.",
+    );
     expect(row()).toEqual({ stock: 50, reserved: 0 });
+    expect(payments.cancel).toHaveBeenCalledWith("asaas", `pay_${id}`);
+  });
+
+  it("se o provedor falhar, o pedido fica cancelado e a tela avisa para cancelar a cobrança por lá", async () => {
+    const id = place();
+    payments.cancel = vi.fn(async () => { throw new Error("Asaas fora do ar"); });
+    const r = await cancelOrderAction(EMPTY, fd({ orderId: id, from: "aguardando" }));
+    expect(status(id)).toBe("cancelado");
+    expect(r.message).toBe(
+      "Pedido cancelado, mas não foi possível cancelar a cobrança no Asaas. Cancele por lá, para o link de pagamento parar de valer.",
+    );
+  });
+
+  it("pedido de demonstração ou já pago: nada a cancelar no provedor", async () => {
+    const demo = place(true);
+    expect((await cancelOrderAction(EMPTY, fd({ orderId: demo, from: "aguardando" }))).message).toBe("Pedido cancelado.");
+    const paid = place();
+    payments.enabled = false;
+    await markPaidDemo(EMPTY, fd({ orderId: paid }));
+    await cancelOrderAction(EMPTY, fd({ orderId: paid, from: "pago", restock: "sim" }));
+    expect(payments.cancel).not.toHaveBeenCalled();
   });
 
   it("entregue: mensagem em português, sem exceção", async () => {

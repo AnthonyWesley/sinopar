@@ -150,8 +150,11 @@ export function createCorreios(cfg: CorreiosConfig, deps: Deps = {}) {
       const reason = results.find((r) => r.status === "rejected") as PromiseRejectedResult | undefined;
       throw reason?.reason instanceof Error ? reason.reason : new CorreiosError("Correios sem cotação");
     }
-    if (cache.size > 500) cache.clear();
-    cache.set(key, { at: now(), quotes });
+    // só guarda quando todos os serviços responderam: uma falha passageira não esconde o SEDEX por 30 min
+    if (quotes.length === SERVICES.length) {
+      if (cache.size > 500) cache.clear();
+      cache.set(key, { at: now(), quotes });
+    }
     return quotes;
   }
 

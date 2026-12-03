@@ -48,7 +48,7 @@ export function CheckoutForm() {
   const { subtotal } = cartTotals(lines);
   // as opções seguem o CEP que está no campo (é ele que vai para o servidor): enquanto o CEP
   // estiver incompleto, nenhuma opção aparece, e não as opções do CEP anterior
-  const { quotes, loading: quoting, error: quoteError } = useShippingQuotes(cepDraft === null ? cep : null, lines);
+  const { quotes, loading: quoting, error: quoteError, freeShippingMissing } = useShippingQuotes(cepDraft === null ? cep : null, lines);
   const selected = pickQuote(quotes, shipping);
   const total = subtotal + (selected?.price ?? 0);
 
@@ -162,7 +162,7 @@ export function CheckoutForm() {
             <div className="sm:col-span-2">{field("nome", { autoComplete: "name" })}</div>
             {field("email", { type: "email", autoComplete: "email", inputMode: "email" })}
             {field("celular", { type: "tel", autoComplete: "tel-national", inputMode: "tel", placeholder: "(66) 99999-0000" })}
-            {field("documento", { inputMode: "numeric", hint: "Obrigatório para emitir a cobrança e a nota fiscal." })}
+            {field("documento", { autoCapitalize: "characters", autoCorrect: "off", spellCheck: false, hint: "Obrigatório para emitir a cobrança e a nota fiscal. CNPJ pode ter letras." })}
           </div>
         </section>
 
@@ -208,6 +208,11 @@ export function CheckoutForm() {
             <legend className="sr-only">Como quer receber</legend>
             <QuoteStatus loading={quoting} error={quoteError} />
             <QuoteList quotes={quotes} selectable selected={shipping} name="entrega" />
+            {!quoting && freeShippingMissing ? (
+              <p className="mt-2 text-sm font-medium" aria-live="polite">
+                Faltam {formatPrice(freeShippingMissing)} em produtos para o PAC grátis.
+              </p>
+            ) : null}
           </fieldset>
           <p aria-live="polite" className="mt-4 flex min-h-5 items-center gap-1.5 text-sm text-muted">
             {cepLookup === "buscando" ? (
@@ -230,7 +235,9 @@ export function CheckoutForm() {
                 <label htmlFor="uf" className="label">
                   {labels.uf}
                 </label>
-                <select id="uf" name="uf" defaultValue={v("uf")} autoComplete="address-level1" aria-invalid={state.errors.uf ? true : undefined} aria-describedby={state.errors.uf ? "uf-erro" : undefined} className="field">
+                {/* key: o React 19 limpa o formulário depois de cada envio e o select só lê o
+                    defaultValue ao montar; montar de novo com a resposta mantém a UF enviada */}
+                <select key={JSON.stringify(state.values)} id="uf" name="uf" defaultValue={v("uf")} autoComplete="address-level1" aria-invalid={state.errors.uf ? true : undefined} aria-describedby={state.errors.uf ? "uf-erro" : undefined} className="field">
                   <option value="">Selecione</option>
                   {UFS.map((uf) => (
                     <option key={uf}>{uf}</option>

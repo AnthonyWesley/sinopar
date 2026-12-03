@@ -201,6 +201,65 @@ describe("placeOrder", () => {
     expect(getOrderByToken("token-que-nao-existe")).toBeNull();
   });
 
+  it("UF que não confere com o CEP é recusada (o frete e o frete grátis são do CEP)", async () => {
+    const f = form([{ sku, qty: 1 }]);
+    f.set("uf", "SP");
+    f.set("cidade", "São Paulo");
+    const r = await placeOrder(empty, f);
+    expect(r.errors.uf).toBe("O estado não confere com o CEP (MT). Confira o CEP e o endereço.");
+    expect(getDb().prepare("SELECT COUNT(*) AS n FROM orders").get()).toEqual({ n: 0 });
+  });
+
+  it("CNPJ alfanumérico é aceito e gravado sem pontuação", async () => {
+    const f = form([{ sku, qty: 1 }]);
+    f.set("documento", "12.abc.345/01de-35");
+    const url = await expectRedirect(placeOrder(empty, f));
+    const order = getOrderByToken(new URL(url, "http://x").searchParams.get("pedido")!)!;
+    expect(order.customer.document).toBe("12ABC34501DE35");
+    expect(vi.mocked(createCharge).mock.calls[0][0].customer.document).toBe("12ABC34501DE35");
+  });
+
+  it("preço alterado durante o checkout: as linhas ficam com o preço conferido (somam o total cobrado)", async () => {
+    const price = variant.price;
+    hooks.beforeReserve = () => getDb().prepare("UPDATE variants SET price = ? WHERE sku = ?").run(price + 1000, sku);
+    try {
+      const url = await expectRedirect(placeOrder(empty, form([{ sku, qty: 2 }])));
+      const order = getOrderByToken(new URL(url, "http://x").searchParams.get("pedido")!)!;
+      expect(order.lines[0].unitPrice).toBe(price);
+      expect(order.subtotal).toBe(price * 2);
+    } finally {
+      getDb().prepare("UPDATE variants SET price = ? WHERE sku = ?").run(price, sku);
+    }
+  });
+
+  describe("página de confirmação conforme a situação do pedido", () => {
+    async function placed() {
+      const url = await expectRedirect(placeOrder(empty, form([{ sku, qty: 1 }])));
+      const token = new URL(url, "http://x").searchParams.get("pedido")!;
+      return { token, order: repoGetOrderByToken(getDb(), token)! };
+    }
+    const render = async (token: string) => renderToStaticMarkup(await OrderDetails({ searchParams: Promise.resolve({ pedido: token }) }));
+
+    it("aguardando: botão Pagar agora", async () => {
+      const { token } = await placed();
+      expect(await render(token)).toContain("Pagar agora");
+    });
+    it("cancelado: avisa e some o botão de pagar", async () => {
+      const { token, order } = await placed();
+      getDb().prepare("UPDATE orders SET status = 'cancelado' WHERE id = ?").run(order.id);
+      const html = await render(token);
+      expect(html).toContain(`Pedido ${order.id} cancelado`);
+      expect(html).not.toContain("Pagar agora");
+    });
+    it("pago: pagamento confirmado, sem botão", async () => {
+      const { token, order } = await placed();
+      getDb().prepare("UPDATE orders SET status = 'pago' WHERE id = ?").run(order.id);
+      const html = await render(token);
+      expect(html).toContain("Pagamento confirmado");
+      expect(html).not.toContain("Pagar agora");
+    });
+  });
+
   describe("texto da variação na linha do pedido (o mesmo de antes)", () => {
     const multi = products.find((p) => p.slug === "broca-escalonada")!;
     const single = products.find((p) => p.slug === "jogo-brocas-escalonadas-3-pecas")!;

@@ -10,6 +10,7 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => ({ value: "token" }) }) }));
+vi.mock("next/server", async (orig) => ({ ...(await orig<typeof import("next/server")>()), connection: async () => {} }));
 vi.mock("@/lib/server/db", () => ({ getDb: () => ({}) }));
 vi.mock("@/lib/server/auth", async (orig) => ({
   ...(await orig<typeof import("@/lib/server/auth")>()),

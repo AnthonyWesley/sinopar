@@ -8,11 +8,12 @@ import { getDb } from "@/lib/server/db";
 import { getStockRow, KIND_LABEL, listMovements, movementEffect, type MovementKind } from "@/lib/server/stock-repo";
 import { requireUser } from "@/lib/session";
 import { StockForms } from "./stock-forms";
+import { STORE_TIME_ZONE } from "@/lib/banners";
 
 export const metadata: Metadata = { title: "Estoque do produto" };
 
 const when = (iso: string) =>
-  new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(iso));
+  new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: STORE_TIME_ZONE }).format(new Date(iso));
 const signed = (n: number) => (n === 0 ? "—" : n > 0 ? `+${n}` : String(n));
 
 function decode(param: string): string | null {

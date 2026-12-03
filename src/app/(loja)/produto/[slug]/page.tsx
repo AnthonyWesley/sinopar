@@ -8,7 +8,6 @@ import { Breadcrumbs } from "@/components/breadcrumbs";
 import { JsonLd } from "@/components/json-ld";
 import { ProductCard } from "@/components/product-card";
 import { PurchasePanel } from "@/components/purchase-panel";
-import { ShippingCalculator } from "@/components/shipping-calculator";
 import { getCategory, NO_PHOTO, products as seedProducts, relatedProducts, segments } from "@/lib/catalog";
 import { getCatalog, getProduct } from "@/lib/catalog-data";
 import { returnsSummary, site } from "@/lib/site";
@@ -87,13 +86,6 @@ async function ProductContent({ params }: Pick<PageProps<"/produto/[slug]">, "pa
         {/* 3–6. preço, variação, estoque e compra · 7. entrega · 8. trocas */}
         <div className="lg:col-start-2">
           <PurchasePanel product={product} />
-
-          <section aria-labelledby="entrega" className="mt-6">
-            <h2 id="entrega" className="sr-only">
-              Entrega
-            </h2>
-            <ShippingCalculator items={[{ sku: product.variants[0]?.sku, qty: 1 }]} />
-          </section>
 
           <section aria-label="Trocas e segurança" className="mt-4 rounded-xl ring-1 ring-line">
             <ul className="divide-y divide-line">

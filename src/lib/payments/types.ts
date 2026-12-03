@@ -36,6 +36,8 @@ export interface PaymentProvider {
   configured(): boolean;
   /** cria a cobrança e devolve o link da página de pagamento do provedor */
   createCharge(order: ChargeOrder, method: PaymentMethod): Promise<{ paymentId: string; invoiceUrl: string }>;
+  /** cancela a cobrança (pedido cancelado antes de pagar), para o link de pagamento parar de valer */
+  cancelCharge(paymentId: string): Promise<void>;
   /**
    * Autentica e traduz o aviso do provedor. Assíncrono porque alguns provedores (Mercado Pago)
    * mandam só o id do pagamento e o status precisa ser consultado na API deles.

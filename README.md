@@ -167,7 +167,8 @@ equipe, com as telas: [`docs/guia-do-painel.pdf`](docs/guia-do-painel.pdf).
 | `DATA_DIR` | Pasta do banco (`site.db`), das fotos enviadas (`uploads/`) e das cópias (`backups/`). No Docker já vale `/data`. |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Criam o **Responsável** na primeira subida, se ainda não houver um. A senha é temporária: o painel exige trocar no primeiro acesso. Depois disso não são mais lidas. |
 | `PAYMENT_PROVIDER` | Quem processa os pagamentos. Vazio = `asaas`. Nome desconhecido = erro (nunca cai em demonstração). |
-| `ASAAS_API_KEY`, `ASAAS_API_URL` | Cobrança no Asaas. Sem a chave, checkout em modo demonstração. |
+| `ASAAS_API_KEY`, `ASAAS_API_URL` | Cobrança no Asaas. `ASAAS_API_URL` vazio = API de produção em produção, sandbox fora dela. |
+| `PAYMENTS_DEMO` | `1` = em produção, aceita pedidos sem cobrança (modo demonstração). Sem a chave do Asaas e sem esta variável, o checkout de produção recusa: a loja nunca vende sem cobrar por esquecimento. |
 | `ASAAS_WEBHOOK_TOKEN` | Token que o Asaas manda no cabeçalho `asaas-access-token`. Sem ele o webhook recusa tudo (401). |
 | `PORT`, `HOSTNAME` | Já definidas no Dockerfile (`3000` e `0.0.0.0`). Não mude: a varredura de hora em hora chama `http://127.0.0.1:${PORT}/api/interno/varredura` no próprio processo. Se essa chamada falhar, o log mostra um aviso (uma vez) e a varredura roda direto no banco. |
 
@@ -237,7 +238,7 @@ Fora do Docker (desenvolvimento): `npm run build` e `node .next/standalone/cli.j
 
 Dockerfile pronto (Node 22 Alpine, `output: "standalone"`, porta 3000, `HEALTHCHECK` em `/`).
 `SITE_URL` e `WHATSAPP_NUMBER` precisam estar marcadas também como **Build Variable**, porque as
-páginas são geradas no build. As demais (`PAYMENT_PROVIDER`, `ASAAS_*`, `ADMIN_*`) são lidas em runtime. Antes do
+páginas são geradas no build. As demais (`PAYMENT_PROVIDER`, `PAYMENTS_DEMO`, `ASAAS_*`, `ADMIN_*`) são lidas em runtime. Antes do
 primeiro deploy: volume em `/data`, HTTPS no domínio, `ADMIN_EMAIL`/`ADMIN_PASSWORD` e o webhook
 do Asaas configurado como acima.
 

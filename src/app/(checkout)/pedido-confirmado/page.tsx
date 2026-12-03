@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { OrderDetails } from "./order-details";
 
-export const metadata: Metadata = { title: "Pedido recebido", robots: { index: false } };
+export const metadata: Metadata = { title: "Seu pedido", robots: { index: false } };
 
 export default function OrderPlacedPage(props: PageProps<"/pedido-confirmado">) {
   return (

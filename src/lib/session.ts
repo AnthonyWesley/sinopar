@@ -1,6 +1,7 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { SESSION_COOKIE, SESSION_TTL_MS, findSessionUser, type AuthUser } from "./server/auth";
 import { getDb } from "./server/db";
 
@@ -20,7 +21,11 @@ export async function getSessionToken(): Promise<string | null> {
 
 export async function getCurrentUser(): Promise<AuthUser | null> {
   const token = await getSessionToken();
-  return token ? findSessionUser(getDb(), token, new Date()) : null;
+  if (!token) return null;
+  // a validade da sessão depende da hora: connection() marca a leitura como da requisição, para o
+  // Next não tentar pré-renderizar com new Date() (gerava um erro no log a cada página do painel)
+  await connection();
+  return findSessionUser(getDb(), token, new Date());
 }
 
 /**

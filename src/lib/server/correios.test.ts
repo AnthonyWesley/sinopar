@@ -68,6 +68,15 @@ describe("correios", () => {
     await expect(createCorreios(cfg, { fetch: nenhum as never, now: NOW }).quote("01310100", [pack])).rejects.toThrow();
   });
 
+  it("resposta parcial (um serviço falhou) não fica em cache: a próxima consulta tenta de novo", async () => {
+    let falhaSedex = true;
+    const f = fakeApi({ preco: (code) => (code === "03220" && falhaSedex ? json({}, 503) : json({ pcFinal: code === "03298" ? "60,59" : "72,16" })) });
+    const c = createCorreios(cfg, { fetch: f as never, now: NOW });
+    expect((await c.quote("01310100", [pack])).map((q) => q.id)).toEqual(["pac"]);
+    falhaSedex = false;
+    expect((await c.quote("01310100", [pack])).map((q) => q.id)).toEqual(["pac", "sedex"]);
+  });
+
   it("código de acesso errado: erro", async () => {
     const f = fakeApi({ token: () => json({ msgs: ["não autorizado"] }, 401) });
     await expect(createCorreios(cfg, { fetch: f as never, now: NOW }).quote("01310100", [pack])).rejects.toThrow(/401/);

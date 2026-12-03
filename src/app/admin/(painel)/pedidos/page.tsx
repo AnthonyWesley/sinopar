@@ -7,12 +7,13 @@ import { providerName } from "@/lib/payments";
 import { getDb } from "@/lib/server/db";
 import { countOrdersByStatus, listOrders, type OrderStatus } from "@/lib/server/orders-repo";
 import { requireUser } from "@/lib/session";
+import { STORE_TIME_ZONE } from "@/lib/banners";
 
 export const metadata: Metadata = { title: "Pedidos" };
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
 const when = (iso: string) =>
-  new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" }).format(new Date(iso));
+  new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: STORE_TIME_ZONE }).format(new Date(iso));
 const orderHref = (id: string) => `/admin/pedidos/${encodeURIComponent(id)}`;
 const units = (n: number) => (n === 1 ? "1 item" : `${n} itens`);
 
