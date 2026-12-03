@@ -1,4 +1,4 @@
-// Validação de CPF e CNPJ pelos dígitos verificadores (o Asaas recusa documento inválido).
+// Validação de CPF e CNPJ pelos dígitos verificadores (o provedor de pagamento recusa documento inválido).
 
 export const onlyDigits = (v: string) => v.replace(/\D/g, "");
 

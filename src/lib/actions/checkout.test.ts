@@ -15,7 +15,7 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 vi.mock("next/cache", () => ({ updateTag: vi.fn() }));
-vi.mock("../asaas", () => ({ createCharge: vi.fn() }));
+vi.mock("../payments", () => ({ createCharge: vi.fn() }));
 // permite simular outra compra que leva o estoque entre a conferência e a transação
 vi.mock("../server/stock", async (importOriginal) => {
   const real = await importOriginal<typeof import("../server/stock")>();
@@ -30,7 +30,7 @@ vi.mock("../server/stock", async (importOriginal) => {
 
 import { redirect } from "next/navigation";
 import { updateTag } from "next/cache";
-import { createCharge } from "../asaas";
+import { createCharge } from "../payments";
 import { getDb } from "../server/db";
 import { getOrderByToken as repoGetOrderByToken } from "../server/orders-repo";
 import { getOrderByToken } from "../orders";
@@ -86,7 +86,7 @@ beforeEach(() => {
   const db = getDb();
   db.exec("DELETE FROM stock_movements; DELETE FROM order_events; DELETE FROM order_lines; DELETE FROM orders;");
   db.prepare("UPDATE variants SET stock = 10, reserved = 0 WHERE sku = ?").run(sku);
-  vi.mocked(createCharge).mockResolvedValue({ asaasPaymentId: "pay_123", invoiceUrl: "https://asaas.test/i/1", demo: false });
+  vi.mocked(createCharge).mockResolvedValue({ provider: "asaas", paymentId: "pay_123", invoiceUrl: "https://asaas.test/i/1", demo: false });
 });
 
 afterAll(() => {
@@ -107,7 +107,7 @@ describe("placeOrder", () => {
     expect(order.status).toBe("aguardando");
     expect(order.id).toMatch(/^SP-/);
     expect(order.lines).toEqual([expect.objectContaining({ sku, qty: 3, unitPrice: variant.price })]);
-    expect(order.payment).toEqual({ method: "PIX", invoiceUrl: "https://asaas.test/i/1", asaasPaymentId: "pay_123", demo: false });
+    expect(order.payment).toEqual({ method: "PIX", invoiceUrl: "https://asaas.test/i/1", provider: "asaas", paymentId: "pay_123", demo: false });
     expect(order.subtotal).toBe(variant.price * 3);
     expect(order.total).toBe(order.subtotal + order.shipping.price);
     expect(variantRow()).toEqual({ stock: 10, reserved: 3 });
@@ -117,11 +117,11 @@ describe("placeOrder", () => {
     expect(updateTag).toHaveBeenCalledWith(TAG_CATALOG);
   });
 
-  it("modo demonstração (sem asaasPaymentId) grava demo", async () => {
-    vi.mocked(createCharge).mockResolvedValue({ asaasPaymentId: null, invoiceUrl: null, demo: true });
+  it("modo demonstração (sem cobrança) grava demo", async () => {
+    vi.mocked(createCharge).mockResolvedValue({ provider: null, paymentId: null, invoiceUrl: null, demo: true });
     const url = await expectRedirect(placeOrder(empty, form([{ sku, qty: 1 }])));
     const order = repoGetOrderByToken(getDb(), new URL(url, "http://x").searchParams.get("pedido")!)!;
-    expect(order.payment).toEqual({ method: "PIX", invoiceUrl: null, asaasPaymentId: null, demo: true });
+    expect(order.payment).toEqual({ method: "PIX", invoiceUrl: null, provider: null, paymentId: null, demo: true });
   });
 
   it("carrinho pede mais do que o disponível (estoque − reservado) → só restam N e cartFix", async () => {

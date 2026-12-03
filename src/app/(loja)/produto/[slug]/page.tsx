@@ -113,7 +113,7 @@ async function ProductContent({ params }: Pick<PageProps<"/produto/[slug]">, "pa
                 <ShieldCheck className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
                 <div>
                   <p className="font-semibold">Compra segura</p>
-                  <p className="text-sm text-muted">Pagamento processado pelo Asaas. Não guardamos dados de cartão.</p>
+                  <p className="text-sm text-muted">Pagamento em página segura. Não guardamos dados de cartão.</p>
                 </div>
               </li>
             </ul>

@@ -25,7 +25,8 @@ export type OrderRecord = {
   createdAt: string;
   customer: Customer;
   shipping: Shipping;
-  payment: { method: PaymentMethod; invoiceUrl: string | null; asaasPaymentId: string | null; demo: boolean };
+  /** `provider`: id de quem cobrou (payments/), null no modo demonstração */
+  payment: { method: PaymentMethod; invoiceUrl: string | null; provider: string | null; paymentId: string | null; demo: boolean };
   lines: OrderLine[];
   subtotal: number;
   total: number;
@@ -51,7 +52,8 @@ type OrderRow = {
   shipping: string;
   payment_method: PaymentMethod;
   invoice_url: string | null;
-  asaas_payment_id: string | null;
+  payment_provider: string | null;
+  payment_id: string | null;
   demo: number;
   subtotal: number;
   total: number;
@@ -79,7 +81,8 @@ function toOrder(db: Db, r: OrderRow): OrderRecord {
     payment: {
       method: r.payment_method,
       invoiceUrl: r.invoice_url,
-      asaasPaymentId: r.asaas_payment_id,
+      provider: r.payment_provider,
+      paymentId: r.payment_id,
       demo: r.demo === 1,
     },
     lines: getOrderLines(db, r.id),

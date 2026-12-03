@@ -6,13 +6,12 @@ import path from "node:path";
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "sinopar-orders-"));
 process.env.DATA_DIR = dir;
 
-const asaas = vi.hoisted(() => ({ enabled: true }));
+const payments = vi.hoisted(() => ({ enabled: true }));
 vi.mock("next/cache", () => ({ updateTag: vi.fn(), refresh: vi.fn() }));
 vi.mock("../session", () => ({ authorizeAction: vi.fn() }));
-vi.mock("../asaas", () => ({
-  get asaasEnabled() {
-    return asaas.enabled;
-  },
+vi.mock("../payments", () => ({
+  paymentsEnabled: () => payments.enabled,
+  providerName: () => "Asaas",
 }));
 
 import { updateTag } from "next/cache";
@@ -59,14 +58,14 @@ function place(demo = false): string {
     total: 2000,
   });
   expect(r.ok).toBe(true);
-  attachCharge(getDb(), id, demo ? { asaasPaymentId: null, invoiceUrl: null, demo: true } : { asaasPaymentId: `pay_${id}`, invoiceUrl: "https://x", demo: false });
+  attachCharge(getDb(), id, demo ? { provider: null, paymentId: null, invoiceUrl: null, demo: true } : { provider: "asaas", paymentId: `pay_${id}`, invoiceUrl: "https://x", demo: false });
   return id;
 }
 const status = (id: string) => getOrderById(getDb(), id)!.status;
 const setStatus = (id: string, s: string) => getDb().prepare("UPDATE orders SET status = ? WHERE id = ?").run(s, id);
 
 beforeEach(() => {
-  asaas.enabled = true;
+  payments.enabled = true;
   vi.mocked(updateTag).mockClear();
   vi.mocked(authorizeAction).mockResolvedValue({ ok: true, user: staff });
   getDb()
@@ -94,7 +93,7 @@ describe("markPaidDemo", () => {
   });
 
   it("com o Asaas desligado vale para qualquer pedido", async () => {
-    asaas.enabled = false;
+    payments.enabled = false;
     const id = place(false);
     expect((await markPaidDemo(EMPTY, fd({ orderId: id }))).message).toBe("Pedido marcado como pago.");
   });

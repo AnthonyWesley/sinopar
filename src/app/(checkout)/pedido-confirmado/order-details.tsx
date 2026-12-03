@@ -46,7 +46,7 @@ export async function OrderDetails({ searchParams }: { searchParams: PageProps<"
           </>
         ) : (
           <p className="mt-2 rounded-lg bg-brand-soft p-3">
-            <strong>Modo demonstração:</strong> nenhuma cobrança foi gerada. Com a conta Asaas configurada, aqui aparece o botão para pagar (Pix ou cartão de crédito).
+            <strong>Modo demonstração:</strong> nenhuma cobrança foi gerada. Com o pagamento configurado, aqui aparece o botão para pagar (Pix ou cartão de crédito).
           </p>
         )}
       </section>

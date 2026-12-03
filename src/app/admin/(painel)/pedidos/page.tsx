@@ -3,6 +3,7 @@ import Link from "next/link";
 import { PageHeader } from "@/components/admin/page-header";
 import { formatPrice } from "@/lib/format";
 import { isOrderStatus, STATUS_LABEL, STATUS_TABS } from "@/lib/order-status";
+import { providerName } from "@/lib/payments";
 import { getDb } from "@/lib/server/db";
 import { countOrdersByStatus, listOrders, type OrderStatus } from "@/lib/server/orders-repo";
 import { requireUser } from "@/lib/session";
@@ -82,7 +83,7 @@ export default async function OrdersPage(props: PageProps<"/admin/pedidos">) {
                       <Link href={orderHref(o.id)} className="font-medium underline-offset-4 hover:underline">
                         {o.id}
                       </Link>
-                      {o.refundFlag ? <span className="ml-2 text-sm font-medium text-error">Estorno no Asaas</span> : null}
+                      {o.refundFlag ? <span className="ml-2 text-sm font-medium text-error">Estorno no {providerName(o.payment.provider)}</span> : null}
                       {o.payment.demo ? <span className="ml-2 text-sm text-muted">demonstração</span> : null}
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap">{when(o.createdAt)}</td>
@@ -111,7 +112,7 @@ export default async function OrdersPage(props: PageProps<"/admin/pedidos">) {
                   <span className="mt-1 block text-sm text-muted">
                     {when(o.createdAt)} · {o.shipping.label} · {units(o.lines.reduce((s, l) => s + l.qty, 0))}
                   </span>
-                  {o.refundFlag ? <span className="mt-1 block text-sm font-medium text-error">Estorno no Asaas</span> : null}
+                  {o.refundFlag ? <span className="mt-1 block text-sm font-medium text-error">Estorno no {providerName(o.payment.provider)}</span> : null}
                 </Link>
               </li>
             ))}

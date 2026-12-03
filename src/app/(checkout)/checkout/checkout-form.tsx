@@ -18,7 +18,7 @@ const initial: CheckoutState = { errors: {}, values: {} };
 
 const payments = [
   { id: "PIX", label: "Pix", text: "Aprovação na hora. O QR Code aparece na próxima tela.", icon: QrCode },
-  { id: "CREDIT_CARD", label: "Cartão de crédito", text: "Você digita o cartão na página segura do Asaas.", icon: CreditCard },
+  { id: "CREDIT_CARD", label: "Cartão de crédito", text: "Você digita o cartão na página de pagamento segura.", icon: CreditCard },
 ];
 
 const labels: Record<string, string> = {

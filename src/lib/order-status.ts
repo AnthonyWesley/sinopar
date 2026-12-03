@@ -43,17 +43,17 @@ export function previousStage(s: OrderStatus): OrderStatus | null {
 /** Depois de pago (e ainda com as unidades baixadas): cancelar pergunta se elas voltam ao estoque. */
 export const cancelAsksRestock = (s: OrderStatus) => s === "pago" || s === "separado" || s === "enviado";
 
-/** "Marcar como pago" só existe no pedido de demonstração ou com o Asaas desligado. */
-export const canMarkPaid = (o: { status: OrderStatus; demo: boolean }, asaasEnabled: boolean) =>
-  o.status === "aguardando" && (o.demo || !asaasEnabled);
+/** "Marcar como pago" só existe no pedido de demonstração ou com o pagamento desligado. */
+export const canMarkPaid = (o: { status: OrderStatus; demo: boolean }, paymentsEnabled: boolean) =>
+  o.status === "aguardando" && (o.demo || !paymentsEnabled);
 
 export type OrderButton = "markPaid" | "advance" | "back" | "cancel" | "fulfill" | "cancelRefund";
 
 /** Botões de cada etapa, na ordem em que aparecem. */
-export function orderButtons(o: { status: OrderStatus; demo: boolean }, asaasEnabled: boolean): OrderButton[] {
+export function orderButtons(o: { status: OrderStatus; demo: boolean }, paymentsEnabled: boolean): OrderButton[] {
   switch (o.status) {
     case "aguardando":
-      return canMarkPaid(o, asaasEnabled) ? ["markPaid", "cancel"] : ["cancel"];
+      return canMarkPaid(o, paymentsEnabled) ? ["markPaid", "cancel"] : ["cancel"];
     case "pago":
       return ["advance", "cancel"];
     case "separado":

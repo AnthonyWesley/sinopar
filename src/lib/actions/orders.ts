@@ -1,7 +1,7 @@
 "use server";
 
 import { refresh, updateTag } from "next/cache";
-import { asaasEnabled } from "../asaas";
+import { paymentsEnabled, providerName } from "../payments";
 import { productTag, TAG_CATALOG } from "../cache-tags";
 import { ADVANCE_LABEL, cancelAsksRestock, canMarkPaid, isOrderStatus, nextStage, previousStage, STATUS_LABEL } from "../order-status";
 import { getDb } from "../server/db";
@@ -16,7 +16,6 @@ import { authorizeAction, type AuthUser } from "../session";
 
 export type OrderActionState = { error?: string; message?: string };
 
-const ASAAS_REFUND = "O estorno do dinheiro é feito no painel do Asaas.";
 const STALE = "O pedido mudou de etapa. Atualize a página.";
 
 const text = (f: FormData, k: string) => {
@@ -115,7 +114,7 @@ export async function cancelOrderAction(_prev: OrderActionState, form: FormData)
   }
   refresh();
   const paid = cancelAsksRestock(status) || status === "pago_sem_estoque";
-  return { message: paid ? `Pedido cancelado. ${ASAAS_REFUND}` : "Pedido cancelado." };
+  return { message: paid ? `Pedido cancelado. O estorno do dinheiro é feito no painel do ${providerName(ctx.order.payment.provider)}.` : "Pedido cancelado." };
 }
 
 export async function fulfillOutOfStockAction(_prev: OrderActionState, form: FormData): Promise<OrderActionState> {
@@ -139,9 +138,10 @@ export async function markPaidDemo(_prev: OrderActionState, form: FormData): Pro
   const ctx = await load(form);
   if (!isCtx(ctx)) return ctx;
   const { order } = ctx;
-  if (!canMarkPaid({ status: order.status, demo: order.payment.demo }, asaasEnabled)) {
+  if (!canMarkPaid({ status: order.status, demo: order.payment.demo }, paymentsEnabled())) {
     if (order.status !== "aguardando") return { error: STALE };
-    return { error: "Com o Asaas ligado, o pagamento só é confirmado pelo aviso do Asaas." };
+    const name = providerName(order.payment.provider);
+    return { error: `Com o ${name} ligado, o pagamento só é confirmado pelo aviso do ${name}.` };
   }
   try {
     const r = confirmPayment(getDb(), order.id, null, new Date(), "MANUAL_DEMO", {

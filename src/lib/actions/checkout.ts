@@ -2,7 +2,7 @@
 
 import { updateTag } from "next/cache";
 import { redirect } from "next/navigation";
-import { createCharge, type Charge } from "../asaas";
+import { createCharge, type Charge } from "../payments";
 import { TAG_CATALOG, productTag } from "../cache-tags";
 import type { Product, Variant } from "../catalog";
 import { isValidCnpj, isValidCpf, onlyDigits } from "../documents";
@@ -17,7 +17,7 @@ import { quoteForCart } from "../server/shipping-quote";
 export type CheckoutState = {
   errors: Record<string, string>;
   values: Record<string, string>;
-  /** erro geral (estoque mudou, Asaas fora do ar...) */
+  /** erro geral (estoque mudou, pagamento fora do ar...) */
   message?: string;
   /** correções para o carrinho do navegador quando ele está desatualizado em relação ao catálogo */
   cartFix?: CartFix;
@@ -154,7 +154,7 @@ export async function placeOrder(_prev: CheckoutState, form: FormData): Promise<
   try {
     charge = await createCharge(order, method);
   } catch (e) {
-    console.error("[checkout] Asaas:", e);
+    console.error("[checkout] cobrança:", e);
     const { slugs } = cancelOrder(db, order.id, { restock: false, userId: null, reason: "falha ao gerar cobrança" }, new Date());
     invalidate(slugs);
     return { errors, values, message: "Não conseguimos gerar a cobrança agora. Nada foi cobrado. Tente de novo em instantes." };

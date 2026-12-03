@@ -4,10 +4,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/admin/page-header";
 import { Panel } from "@/components/admin/panel";
-import { asaasEnabled } from "@/lib/asaas";
 import { onlyDigits } from "@/lib/documents";
 import { formatPrice } from "@/lib/format";
 import { orderButtons, STATUS_LABEL } from "@/lib/order-status";
+import { paymentsEnabled, providerName } from "@/lib/payments";
 import { getDb } from "@/lib/server/db";
 import { getOrderById, getOrderEvents, type OrderEvent } from "@/lib/server/orders-repo";
 import { requireUser } from "@/lib/session";
@@ -58,7 +58,9 @@ export default async function OrderPage(props: PageProps<"/admin/pedidos/[id]">)
   const order = id == null ? null : getOrderById(getDb(), id);
   if (!order) notFound();
   const events = getOrderEvents(getDb(), order.id);
-  const buttons = orderButtons({ status: order.status, demo: order.payment.demo }, asaasEnabled);
+  const buttons = orderButtons({ status: order.status, demo: order.payment.demo }, paymentsEnabled());
+  // quem cobrou este pedido; pedido de demonstração mostra o provedor configurado
+  const provider = providerName(order.payment.provider);
   const { customer, shipping } = order;
 
   return (
@@ -85,14 +87,14 @@ export default async function OrderPage(props: PageProps<"/admin/pedidos/[id]">)
       {order.refundFlag ? (
         <div role="alert" className="flex items-start gap-3 rounded-2xl border border-error bg-error-soft p-4 font-medium text-error">
           <AlertTriangle className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
-          <p>O Asaas informou estorno ou contestação deste pagamento.</p>
+          <p>O {provider} informou estorno ou contestação deste pagamento.</p>
         </div>
       ) : null}
 
       {/* sempre montado (mesma posição na árvore), para o aviso de sucesso sobreviver ao refresh */}
       <Panel>
         <h2 className="text-lg font-semibold">Etapa</h2>
-        <OrderActions orderId={order.id} status={order.status} buttons={buttons} trackingCode={order.trackingCode} />
+        <OrderActions orderId={order.id} status={order.status} buttons={buttons} trackingCode={order.trackingCode} providerName={provider} />
       </Panel>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
@@ -158,7 +160,7 @@ export default async function OrderPage(props: PageProps<"/admin/pedidos/[id]">)
         </dl>
         <p className="text-sm text-muted">
           Pagamento: {PAYMENT_LABEL[order.payment.method] ?? order.payment.method}
-          {order.payment.asaasPaymentId ? ` · Asaas ${order.payment.asaasPaymentId}` : ""}
+          {order.payment.paymentId ? ` · ${provider} ${order.payment.paymentId}` : ""}
         </p>
         {order.payment.invoiceUrl ? (
           <a
@@ -167,7 +169,7 @@ export default async function OrderPage(props: PageProps<"/admin/pedidos/[id]">)
             rel="noopener noreferrer"
             className="inline-flex min-h-11 items-center gap-2 font-medium underline underline-offset-4"
           >
-            Ver fatura no Asaas <ExternalLink className="size-4" aria-hidden="true" />
+            Ver fatura no {provider} <ExternalLink className="size-4" aria-hidden="true" />
           </a>
         ) : null}
       </Panel>

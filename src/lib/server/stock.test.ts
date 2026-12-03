@@ -60,7 +60,7 @@ function place(lines: { sku: string; qty: number }[], createdAt = NOW, charge = 
   const o = order(lines, createdAt);
   const r = createOrderWithReservation(db, o);
   expect(r.ok).toBe(true);
-  if (charge) attachCharge(db, o.id, { asaasPaymentId: `pay_${o.id}`, invoiceUrl: "https://x", demo: false });
+  if (charge) attachCharge(db, o.id, { provider: "asaas", paymentId: `pay_${o.id}`, invoiceUrl: "https://x", demo: false });
   return o.id;
 }
 
@@ -409,7 +409,7 @@ describe("sweep", () => {
     const stale = place([{ sku: SKU, qty: 1 }], minutes(16), false);
     const fresh = place([{ sku: SKU, qty: 1 }], minutes(14), false);
     const demo = place([{ sku: SKU, qty: 1 }], minutes(30), false);
-    attachCharge(db, demo, { asaasPaymentId: null, invoiceUrl: null, demo: true });
+    attachCharge(db, demo, { provider: null, paymentId: null, invoiceUrl: null, demo: true });
     const r = sweep(db, NOW);
     expect(r).toEqual({ expired: [stale], slugs: [SLUG] });
     expect(status(fresh)).toBe("aguardando");
@@ -429,8 +429,8 @@ describe("flagRefund", () => {
   it("marca o aviso de estorno sem mexer no estoque, e ignora evento repetido", () => {
     const id = place([{ sku: SKU, qty: 1 }]);
     confirmPayment(db, id, "e1", NOW);
-    flagRefund(db, id, "refund_1");
-    flagRefund(db, id, "refund_1");
+    flagRefund(db, id, "refund_1", NOW, "PAYMENT_REFUNDED", "Asaas");
+    flagRefund(db, id, "refund_1", NOW, "PAYMENT_REFUNDED", "Asaas");
     expect(getOrderById(db, id)!.refundFlag).toBe(true);
     expect(status(id)).toBe("pago");
     expect(variant()).toEqual({ stock: 2, reserved: 0 });
@@ -439,8 +439,8 @@ describe("flagRefund", () => {
   it("registra o aviso na linha do tempo do pedido uma vez só (evento repetido não duplica)", () => {
     const id = place([{ sku: SKU, qty: 1 }]);
     confirmPayment(db, id, "e1", NOW);
-    flagRefund(db, id, "cb_1", NOW, "PAYMENT_CHARGEBACK_REQUESTED");
-    flagRefund(db, id, "cb_1", NOW, "PAYMENT_CHARGEBACK_REQUESTED");
+    flagRefund(db, id, "cb_1", NOW, "PAYMENT_CHARGEBACK_REQUESTED", "Asaas");
+    flagRefund(db, id, "cb_1", NOW, "PAYMENT_CHARGEBACK_REQUESTED", "Asaas");
     const notes = getOrderEvents(db, id).filter((e) => e.note?.includes("estorno"));
     expect(notes).toEqual([
       expect.objectContaining({

@@ -58,11 +58,14 @@ export function OrderActions({
   status,
   buttons,
   trackingCode,
+  providerName,
 }: {
   orderId: string;
   status: OrderStatus;
   buttons: OrderButton[];
   trackingCode: string | null;
+  /** quem processa o pagamento, para o lembrete do estorno */
+  providerName: string;
 }) {
   const [state, dispatch] = useActionState(run, EMPTY);
   const [confirming, setConfirming] = useState(false);
@@ -174,7 +177,7 @@ export function OrderActions({
                 : "Cancelar este pedido? O estoque não muda, porque nada foi tirado dele."}
             </p>
           )}
-          {status !== "aguardando" ? <p className="text-sm">O estorno do dinheiro é feito no painel do Asaas.</p> : null}
+          {status !== "aguardando" ? <p className="text-sm">O estorno do dinheiro é feito no painel do {providerName}.</p> : null}
           <div className="flex flex-col gap-2 sm:flex-row">
             <SubmitButton className={`${BTN_DANGER} ${WIDE}`}>Confirmar cancelamento</SubmitButton>
             <button type="button" className={`${BTN_SECONDARY} ${WIDE}`} onClick={() => setConfirming(false)}>

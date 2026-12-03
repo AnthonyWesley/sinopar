@@ -140,7 +140,15 @@ const MIGRATIONS: ((db: Db) => void)[] = [
     for (const col of ["weight_g", "length_cm", "width_cm", "height_cm"])
       if (!has.has(col)) db.exec(`ALTER TABLE variants ADD COLUMN ${col} INTEGER`);
   },
-  // versão 4...: acrescente novos passos aqui, nunca edite os anteriores
+  // versão 4: pagamento independente do provedor (Asaas, Mercado Pago...): asaas_payment_id vira
+  // payment_id, e payment_provider diz quem cobrou; as cobranças que já existiam são do Asaas
+  (db) => {
+    const has = new Set((db.prepare("PRAGMA table_info(orders)").all() as { name: string }[]).map((c) => c.name));
+    if (has.has("asaas_payment_id") && !has.has("payment_id")) db.exec("ALTER TABLE orders RENAME COLUMN asaas_payment_id TO payment_id");
+    if (!has.has("payment_provider")) db.exec("ALTER TABLE orders ADD COLUMN payment_provider TEXT");
+    db.exec("UPDATE orders SET payment_provider = 'asaas' WHERE payment_id IS NOT NULL AND payment_provider IS NULL");
+  },
+  // versão 5...: acrescente novos passos aqui, nunca edite os anteriores
 ];
 
 export function migrate(db: Db): void {

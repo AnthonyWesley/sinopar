@@ -60,7 +60,7 @@ export default function HomePage() {
         <ul className="grid gap-3 md:grid-cols-3">
           {[
             { icon: Truck, title: "Envio para todo o Brasil", text: "Frete e prazo calculados pelo CEP, antes de pedir qualquer dado." },
-            { icon: ShieldCheck, title: "Pagamento seguro", text: "Pix ou cartão de crédito na página segura do Asaas." },
+            { icon: ShieldCheck, title: "Pagamento seguro", text: "Pix ou cartão de crédito em página de pagamento segura." },
             { icon: MessageCircle, title: "Atendimento", text: "Tire dúvidas de medida e aplicação antes de comprar." },
           ].map(({ icon: Icon, title, text }) => (
             <li key={title} className="flex items-center gap-4 rounded-lg bg-surface-2 px-4 py-3 lg:p-6">
@@ -385,7 +385,7 @@ function Highlights({ items }: { items: Product[] }) {
 
 const services: { icon: LucideIcon; title: string; text: string; href: string }[] = [
   { icon: Truck, title: "Entrega no Brasil", text: "Frete e prazo calculados pelo CEP antes de pedir qualquer dado.", href: "/servicos#entrega" },
-  { icon: CreditCard, title: "Pagamento seguro", text: "Pix ou cartão de crédito na página do Asaas.", href: "/servicos#pagamento" },
+  { icon: CreditCard, title: "Pagamento seguro", text: "Pix ou cartão de crédito em página segura.", href: "/servicos#pagamento" },
   { icon: RotateCcw, title: "Trocas e devoluções", text: returnsSummary.short, href: "/servicos#trocas" },
 ];
 
@@ -406,7 +406,7 @@ function StoreAndServices() {
                 <CreditCard className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
                 <span>
                   <span className="block font-bold">Pix ou cartão de crédito</span>
-                  <span className="text-ink-soft">Pagamento na página segura do Asaas.</span>
+                  <span className="text-ink-soft">Pagamento em página segura.</span>
                 </span>
               </li>
               <li className="flex gap-3">

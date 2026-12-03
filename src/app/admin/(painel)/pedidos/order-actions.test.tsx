@@ -16,9 +16,11 @@ import { orderButtons } from "@/lib/order-status";
 import { OrderActions } from "./[id]/order-actions";
 import type { OrderStatus } from "@/lib/server/orders-repo";
 
-function show(status: OrderStatus, opts: { demo?: boolean; asaas?: boolean; tracking?: string | null } = {}) {
+function show(status: OrderStatus, opts: { demo?: boolean; asaas?: boolean; tracking?: string | null; provider?: string } = {}) {
   const buttons = orderButtons({ status, demo: opts.demo ?? false }, opts.asaas ?? true);
-  return render(<OrderActions orderId="SP-1" status={status} buttons={buttons} trackingCode={opts.tracking ?? null} />);
+  return render(
+    <OrderActions orderId="SP-1" status={status} buttons={buttons} trackingCode={opts.tracking ?? null} providerName={opts.provider ?? "Asaas"} />,
+  );
 }
 const btn = (name: string) => screen.queryByRole("button", { name });
 
@@ -76,13 +78,19 @@ describe("OrderActions", () => {
     expect(Object.fromEntries(form)).toMatchObject({ orderId: "SP-1", from: "pago", restock: "sim" });
   });
 
+  it("o lembrete do estorno usa o provedor de pagamento configurado", () => {
+    show("pago", { provider: "Mercado Pago" });
+    fireEvent.click(btn("Cancelar")!);
+    expect(screen.getByText("O estorno do dinheiro é feito no painel do Mercado Pago.")).toBeInTheDocument();
+  });
+
   it("depois do cancelamento (etapa nova vinda do refresh) o aviso continua na tela", async () => {
     actions.cancelOrderAction.mockResolvedValue({ message: "Pedido cancelado." });
     const { rerender } = show("aguardando");
     fireEvent.click(btn("Cancelar")!);
     fireEvent.click(btn("Confirmar cancelamento")!);
     expect(await screen.findByText("Pedido cancelado.")).toBeInTheDocument();
-    rerender(<OrderActions orderId="SP-1" status="cancelado" buttons={[]} trackingCode={null} />);
+    rerender(<OrderActions orderId="SP-1" status="cancelado" buttons={[]} trackingCode={null} providerName="Asaas" />);
     expect(screen.getByText("Pedido cancelado.")).toBeInTheDocument();
     expect(btn("Confirmar cancelamento")).toBeNull();
   });

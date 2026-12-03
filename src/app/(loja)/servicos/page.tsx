@@ -59,7 +59,7 @@ export default function ServicesPage() {
           <ul className="mt-3 space-y-2 text-muted">
             <li className="flex gap-2">
               <ShieldCheck className="mt-0.5 size-5 shrink-0 text-ink" aria-hidden="true" />
-              O pagamento é feito na página segura do Asaas. O site não recebe nem guarda dados de cartão.
+              O pagamento é feito numa página segura de pagamento. O site não recebe nem guarda dados de cartão.
             </li>
             <li className="flex gap-2">
               <ShieldCheck className="mt-0.5 size-5 shrink-0 text-ink" aria-hidden="true" />

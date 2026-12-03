@@ -224,17 +224,17 @@ export function createOrderWithReservation(db: Db, order: NewOrder): Result {
 }
 
 export function attachCharge(
-  db: Db, orderId: string, charge: { asaasPaymentId: string | null; invoiceUrl: string | null; demo: boolean },
+  db: Db, orderId: string, charge: { provider: string | null; paymentId: string | null; invoiceUrl: string | null; demo: boolean },
 ): void {
   const r = db
-    .prepare("UPDATE orders SET asaas_payment_id = ?, invoice_url = ?, demo = ? WHERE id = ?")
-    .run(charge.asaasPaymentId, charge.invoiceUrl, charge.demo ? 1 : 0, orderId);
+    .prepare("UPDATE orders SET payment_provider = ?, payment_id = ?, invoice_url = ?, demo = ? WHERE id = ?")
+    .run(charge.provider, charge.paymentId, charge.invoiceUrl, charge.demo ? 1 : 0, orderId);
   if (r.changes !== 1) throw new Error(`Pedido ${orderId} não encontrado.`);
 }
 
 /**
- * `actor`: quem confirmou à mão no painel (pedido de demonstração ou Asaas desligado). Sem ele,
- * a confirmação é do Sistema (aviso do Asaas).
+ * `actor`: quem confirmou à mão no painel (pedido de demonstração ou pagamento desligado). Sem
+ * ele, a confirmação é do Sistema (aviso do provedor de pagamento).
  */
 export function confirmPayment(
   db: Db, orderId: string, eventId: string | null, now: Date, eventType = "PAYMENT_CONFIRMED",
@@ -401,15 +401,15 @@ export function setStock(
 export function sweep(db: Db, now: Date): { expired: string[]; slugs: string[] } {
   return db.transaction(() => {
     const rows = db
-      .prepare("SELECT id, created_at, asaas_payment_id, demo FROM orders WHERE status = 'aguardando' ORDER BY created_at")
-      .all() as { id: string; created_at: string; asaas_payment_id: string | null; demo: number }[];
+      .prepare("SELECT id, created_at, payment_id, demo FROM orders WHERE status = 'aguardando' ORDER BY created_at")
+      .all() as { id: string; created_at: string; payment_id: string | null; demo: number }[];
     const expired: string[] = [];
     const slugs = new Set<string>();
     for (const r of rows) {
       const age = now.getTime() - Date.parse(r.created_at);
       let reason: string | null = null;
       if (age > SWEEP_MAX_AGE_MS) reason = "Prazo de pagamento vencido";
-      else if (r.asaas_payment_id == null && r.demo === 0 && age > SWEEP_NO_CHARGE_MS) {
+      else if (r.payment_id == null && r.demo === 0 && age > SWEEP_NO_CHARGE_MS) {
         reason = "Cobrança não foi criada";
       }
       if (!reason) continue;
@@ -420,15 +420,15 @@ export function sweep(db: Db, now: Date): { expired: string[]; slugs: string[] }
   }).immediate();
 }
 
-/** Estorno/chargeback no Asaas: só marca o aviso; a equipe decide se cancela e devolve. */
+/** Estorno/contestação no provedor (`source`): só marca o aviso; a equipe decide se cancela e devolve. */
 export function flagRefund(
-  db: Db, orderId: string, eventId: string, now: Date = new Date(), eventType = "PAYMENT_REFUNDED",
+  db: Db, orderId: string, eventId: string, now: Date, eventType: string, source: string,
 ): void {
   db.transaction(() => {
     const status = orderStatus(db, orderId);
     if (!recordPaymentEvent(db, eventId, orderId, eventType, now)) return;
     db.prepare("UPDATE orders SET refund_flag = 1 WHERE id = ?").run(orderId);
     db.prepare("INSERT INTO order_events (order_id, from_status, to_status, note, user_id, at) VALUES (?,?,?,?,NULL,?)")
-      .run(orderId, status, status, `Asaas informou estorno ou contestação (${eventType})`, iso(now));
+      .run(orderId, status, status, `${source} informou estorno ou contestação (${eventType})`, iso(now));
   }).immediate();
 }

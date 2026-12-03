@@ -15,7 +15,7 @@ npm run dev        # http://localhost:3000
 npm run build && npm start
 ```
 
-Variáveis em `.env.example`. Sem `ASAAS_API_KEY`, o checkout fica em **modo demonstração**:
+Variáveis em `.env.example`. Sem a chave do provedor de pagamento (hoje `ASAAS_API_KEY`), o checkout fica em **modo demonstração**:
 o pedido é gravado no banco e reserva o estoque, mas nada é cobrado (no painel aparece
 "Marcar como pago"). Sem `DATA_DIR`, o banco fica em `./data`. O painel da loja está em
 `/admin` (ver [Painel](#painel)).
@@ -58,7 +58,7 @@ preditiva, carrinho, menus e checkout.
 | Endereço, telefone, e-mail, horário, Instagram | `src/lib/site.ts` (hoje `null` = "a confirmar") |
 | WhatsApp | variável `WHATSAPP_NUMBER` (sem ela os botões de WhatsApp somem) |
 | Frete (provider, opções, valores e prazos) | `src/lib/shipping.ts`, ver [`docs/integracao-frete.md`](docs/integracao-frete.md) |
-| Cobrança | `src/lib/asaas.ts` + `ASAAS_API_KEY` |
+| Cobrança | `src/lib/payments/` (provedor em `PAYMENT_PROVIDER`, hoje Asaas), ver [`docs/pagamentos.md`](docs/pagamentos.md) |
 | Logo | `public/images/logo-sinopar.webp` (oficial), `src/components/logo.tsx` e `src/app/icon.png` (favicon tirado do selo do logo) |
 | Fotos | `public/images/produtos/*.webp` |
 
@@ -118,11 +118,12 @@ preditiva, carrinho, menus e checkout.
 - **Comparação de produtos e lista de desejos**: estão no brief, mas com cerca de 60 produtos não compensam o JavaScript extra.
   Os filtros e a ordenação cobrem a decisão por enquanto.
 - **Integração de frete real**: depende da escolha da transportadora e do peso e das medidas dos produtos.
-- **Nota fiscal**: o painel não emite nota. Pedidos, estoque, webhook do Asaas e painel já existem (ver [Painel](#painel)).
+- **Nota fiscal**: o painel não emite nota. Pedidos, estoque, webhook de pagamento e painel já existem (ver [Painel](#painel)).
 - **Avisos automáticos ao cliente** (e-mail/WhatsApp quando o pedido muda de etapa): a loja avisa por conta própria.
 - **Integração com o sistema de reserva**: não há sistema identificado. Se houver, o contrato precisa ser passado antes de integrar.
-- **Asaas**: implementado pela API pública v3 (`/customers` e `/payments`) e pelo webhook de pagamentos
-  (ver [Painel](#painel)). Se a Sinopar já tiver integração ou webhook, siga o contrato dela.
+- **Pagamentos**: o Asaas está implementado (API v3, `/customers` e `/payments`, e webhook). A integração
+  segue um contrato próprio (`src/lib/payments/`): para trocar por Mercado Pago, Stripe ou outro, ver
+  [`docs/pagamentos.md`](docs/pagamentos.md).
 
 ## Verificação feita
 
@@ -152,7 +153,7 @@ equipe, com as telas: [`docs/guia-do-painel.pdf`](docs/guia-do-painel.pdf).
   variações e preços, pausar (tirar da loja) e excluir (só produto que nunca teve pedido).
 - **Estoque:** entrada de mercadoria, ajuste por contagem (nunca abaixo do reservado) e histórico de
   cada código, com o efeito no Estoque e no Reservado.
-- **Pedidos:** o checkout grava o pedido e **reserva** as unidades; o pagamento confirmado pelo Asaas
+- **Pedidos:** o checkout grava o pedido e **reserva** as unidades; o pagamento confirmado pelo provedor
   vira **venda** (baixa o estoque). Etapas pago → separado → enviado (com rastreio) → entregue;
   cancelar devolve ou não ao estoque; pagamento que chega com o pedido já cancelado e sem estoque
   vira "Pago sem estoque". Pedidos não pagos vencem sozinhos (varredura de hora em hora).
@@ -165,6 +166,7 @@ equipe, com as telas: [`docs/guia-do-painel.pdf`](docs/guia-do-painel.pdf).
 |---|---|
 | `DATA_DIR` | Pasta do banco (`site.db`), das fotos enviadas (`uploads/`) e das cópias (`backups/`). No Docker já vale `/data`. |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Criam o **Responsável** na primeira subida, se ainda não houver um. A senha é temporária: o painel exige trocar no primeiro acesso. Depois disso não são mais lidas. |
+| `PAYMENT_PROVIDER` | Quem processa os pagamentos. Vazio = `asaas`. Nome desconhecido = erro (nunca cai em demonstração). |
 | `ASAAS_API_KEY`, `ASAAS_API_URL` | Cobrança no Asaas. Sem a chave, checkout em modo demonstração. |
 | `ASAAS_WEBHOOK_TOKEN` | Token que o Asaas manda no cabeçalho `asaas-access-token`. Sem ele o webhook recusa tudo (401). |
 | `PORT`, `HOSTNAME` | Já definidas no Dockerfile (`3000` e `0.0.0.0`). Não mude: a varredura de hora em hora chama `http://127.0.0.1:${PORT}/api/interno/varredura` no próprio processo. Se essa chamada falhar, o log mostra um aviso (uma vez) e a varredura roda direto no banco. |
@@ -188,7 +190,7 @@ O site precisa ficar atrás de um proxy (Coolify/Traefik, Caddy, Nginx) que:
 
 No painel do Asaas: *Integrações → Webhooks → Adicionar*:
 
-- **URL:** `https://<domínio>/api/asaas/webhook`
+- **URL:** `https://<domínio>/api/pagamentos/webhook` (o endereço antigo, `/api/asaas/webhook`, continua valendo)
 - **Token de autenticação:** o mesmo valor de `ASAAS_WEBHOOK_TOKEN`
 - **Eventos de cobrança a marcar:** `PAYMENT_CONFIRMED`, `PAYMENT_RECEIVED`, `PAYMENT_OVERDUE`,
   `PAYMENT_DELETED`, `PAYMENT_REFUNDED`, `PAYMENT_CHARGEBACK_REQUESTED`, `PAYMENT_CHARGEBACK_DISPUTE`
@@ -235,7 +237,7 @@ Fora do Docker (desenvolvimento): `npm run build` e `node .next/standalone/cli.j
 
 Dockerfile pronto (Node 22 Alpine, `output: "standalone"`, porta 3000, `HEALTHCHECK` em `/`).
 `SITE_URL` e `WHATSAPP_NUMBER` precisam estar marcadas também como **Build Variable**, porque as
-páginas são geradas no build. As demais (`ASAAS_*`, `ADMIN_*`) são lidas em runtime. Antes do
+páginas são geradas no build. As demais (`PAYMENT_PROVIDER`, `ASAAS_*`, `ADMIN_*`) são lidas em runtime. Antes do
 primeiro deploy: volume em `/data`, HTTPS no domínio, `ADMIN_EMAIL`/`ADMIN_PASSWORD` e o webhook
 do Asaas configurado como acima.
 

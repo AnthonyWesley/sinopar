@@ -49,7 +49,8 @@ describe("POST /api/asaas/webhook", () => {
   it("500 se o banco não abre", async () => {
     vi.stubEnv("ASAAS_WEBHOOK_TOKEN", "segredo");
     getDb.mockImplementation(() => { throw new Error("sem banco"); });
-    expect((await POST(req("segredo", "{}"))).status).toBe(500);
+    const body = JSON.stringify({ id: "e1", event: "PAYMENT_CONFIRMED", payment: { externalReference: "SP-1" } });
+    expect((await POST(req("segredo", body))).status).toBe(500);
   });
   it("caminho feliz autenticado revalida catálogo e produto", async () => {
     vi.stubEnv("ASAAS_WEBHOOK_TOKEN", "segredo");

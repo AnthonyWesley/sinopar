@@ -33,7 +33,7 @@ describe("histórico x variação", () => {
         paymentMethod: "PIX", lines: [{ sku: "S1", qty }], subtotal: 0, total: 0,
       };
       expect(createOrderWithReservation(db, o).ok).toBe(true);
-      attachCharge(db, o.id, { asaasPaymentId: `pay${seq}`, invoiceUrl: "https://x", demo: false });
+      attachCharge(db, o.id, { provider: "asaas", paymentId: `pay${seq}`, invoiceUrl: "https://x", demo: false });
       return o.id;
     };
     addStock(db, "S1", 10, "compra", null, now);
