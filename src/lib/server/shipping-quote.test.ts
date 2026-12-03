@@ -50,6 +50,25 @@ describe("quoteForCart", () => {
     expect(Number(preco.searchParams.get("comprimento"))).toBeGreaterThanOrEqual(40);
   });
 
+  it("frete grátis pelo subtotal com os preços do banco (nunca do navegador)", async () => {
+    vi.stubEnv("CORREIOS_USUARIO", "u3");
+    vi.stubEnv("CORREIOS_CODIGO_ACESSO", "c");
+    vi.stubEnv("CORREIOS_CONTRATO", "999");
+    vi.stubGlobal("fetch", async (input: string) => {
+      const url = new URL(input);
+      if (url.pathname.includes("/token/")) return json({ token: "t", expiraEm: "2099-01-01T00:00:00", contrato: { dr: 24 } }, 201);
+      if (url.pathname.includes("/preco/")) return json({ pcFinal: "60,00" });
+      return json({ prazoEntrega: 5 });
+    });
+    db.prepare("UPDATE variants SET price=25000 WHERE sku=?").run(sku);
+    const um = await quoteForCart(db, "01310-100", [{ sku, qty: 1 }]);
+    expect(um.quotes.find((q) => q.id === "pac")?.price).toBe(6000);
+    expect(um.freeShippingMissing).toBe(24_900);
+    const dois = await quoteForCart(db, "01310-100", [{ sku, qty: 2 }]);
+    expect(dois.quotes.find((q) => q.id === "pac")?.price).toBe(0);
+    expect(dois.quotes.find((q) => q.id === "sedex")?.price).toBe(6000);
+  });
+
   it("Correios fora do ar: mensagem de erro", async () => {
     vi.stubEnv("CORREIOS_USUARIO", "u2");
     vi.stubEnv("CORREIOS_CODIGO_ACESSO", "c");

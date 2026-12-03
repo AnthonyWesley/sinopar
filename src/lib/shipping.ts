@@ -38,8 +38,8 @@ export function mockQuotes(cep: string, items: { qty: number }[]): ShippingQuote
   const t = tier(cep);
   const extra = Math.max(0, Math.ceil(count / 5) - 1) * 500; // volumes a mais
   return [
-    { id: "economica", label: "Entrega econômica", price: [1890, 2690, 3490, 4290][t] + extra, estimate: `Até ${[4, 6, 8, 12][t]} dias úteis` },
-    { id: "expressa", label: "Entrega expressa", price: [3290, 4590, 5890, 7490][t] + extra, estimate: `Até ${[2, 3, 4, 6][t]} dias úteis` },
+    { id: "pac", label: "PAC", price: [1890, 2690, 3490, 4290][t] + extra, estimate: `Até ${[4, 6, 8, 12][t]} dias úteis` },
+    { id: "sedex", label: "SEDEX", price: [3290, 4590, 5890, 7490][t] + extra, estimate: `Até ${[2, 3, 4, 6][t]} dias úteis` },
   ];
 }
 

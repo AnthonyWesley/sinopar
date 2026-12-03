@@ -11,7 +11,9 @@ Sinopar, sempre **no servidor**: o código de acesso nunca vai para o navegador.
 - Origem: **CEP 78550-001** (`CORREIOS_CEP_ORIGEM`).
 - Produto sem peso e medidas no painel: **caixa padrão de 1 kg, 30×20×10 cm**
   (`DEFAULT_PACK` em `src/lib/server/package.ts`). A Sinopar ainda vai validar a caixa.
-- Frete grátis: ainda não. A Sinopar decide depois de definir a margem.
+- Frete grátis (decidido em 02/12/2026): **PAC grátis** a partir de **R$ 99** em produtos para
+  Mato Grosso (CEP 78000-000 a 78899-999) e a partir de **R$ 499** para o resto do Brasil.
+  **SEDEX sempre pago.** Valores em `src/lib/free-shipping.ts`.
 
 ## Como funciona
 
@@ -20,6 +22,7 @@ Sinopar, sempre **no servidor**: o código de acesso nunca vai para o navegador.
 | Volumes do pedido (soma peso e volume; acima de 30 kg divide em mais caixas) | `src/lib/server/package.ts` |
 | API dos Correios: token pelo contrato, preço e prazo de PAC (03298) e SEDEX (03220) | `src/lib/server/correios.ts` |
 | Frete do carrinho: peso e medidas do banco + Correios | `src/lib/server/shipping-quote.ts` |
+| Frete grátis: zera o PAC pelo subtotal (preços do banco) e diz quanto falta | `src/lib/free-shipping.ts` |
 | Rota da calculadora: `GET /api/frete?cep=…&itens=[{"sku":…,"qty":…}]` | `src/app/api/frete/route.ts` |
 | Calculadora, carrinho e checkout (busca na rota, "Calculando o frete…") | `src/lib/use-shipping-quotes.ts`, `src/components/shipping-calculator.tsx` |
 

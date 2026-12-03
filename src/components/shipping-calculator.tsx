@@ -18,7 +18,7 @@ export function ShippingCalculator({ items, selectable = false, name = "frete" }
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState("");
   const value = draft ?? formatCep(cep ?? "");
-  const { quotes, loading, error: quoteError } = useShippingQuotes(cep, items);
+  const { quotes, loading, error: quoteError, freeShippingMissing } = useShippingQuotes(cep, items);
 
   function calculate(e: React.FormEvent) {
     e.preventDefault();
@@ -65,6 +65,11 @@ export function ShippingCalculator({ items, selectable = false, name = "frete" }
 
       <QuoteStatus loading={loading} error={quoteError} />
       <QuoteList quotes={quotes} selectable={selectable} selected={shipping} name={name} />
+      {!loading && freeShippingMissing ? (
+        <p className="mt-2 text-sm font-medium" aria-live="polite">
+          Faltam {formatPrice(freeShippingMissing)} em produtos para o PAC grátis.
+        </p>
+      ) : null}
       {cep && (
         <p className="mt-2 flex items-center gap-1.5 text-sm text-muted" aria-live="polite">
           <MapPin className="size-4" aria-hidden="true" />

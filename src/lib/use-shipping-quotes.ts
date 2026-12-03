@@ -6,7 +6,8 @@ import { isValidCep, onlyCepDigits, type ShippingItem, type ShippingQuote } from
 // Busca as opções de frete em /api/frete. A calculadora e o resumo do pedido pedem o mesmo
 // CEP + itens ao mesmo tempo: a mesma requisição serve aos dois (cache de 5 min na página).
 
-type Result = { quotes: ShippingQuote[]; error?: string };
+/** freeShippingMissing: centavos que faltam em produtos para o PAC grátis */
+type Result = { quotes: ShippingQuote[]; error?: string; freeShippingMissing?: number };
 export type ShippingState = Result & { loading: boolean };
 
 const TTL_MS = 5 * 60_000;

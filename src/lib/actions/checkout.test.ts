@@ -53,7 +53,7 @@ function form(items: { sku: string; qty: number; price?: number; name?: string }
     email: "maria@exemplo.com.br",
     celular: "(66) 99999-0000",
     documento: "529.982.247-25",
-    entrega: "economica",
+    entrega: "pac",
     cep: "78550-000",
     rua: "Rua das Flores",
     numero: "100",
